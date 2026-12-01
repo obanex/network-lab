@@ -589,6 +589,118 @@ table.cmp { width: 100%; min-width: 860px; border-collapse: collapse; font-size:
 
 footer { padding-block: 30px 46px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
 
+
+/* ── New hardware parts ─────────────────── */
+.d-bay { fill: var(--ch-dark-e); } .d-bay-face { fill: #3a454b; } .d-outlet { fill: #11161a; }
+.d-lens-rim { fill: #1b2226; stroke: #4a565b; stroke-width: 1; } .d-lens { fill: #0b1d33; } .d-lens-core { fill: #050a12; } .d-glint { fill: #ffffff59; }
+.d-ir { fill: #4a1f22; stroke: #2a1012; stroke-width: .5; }
+.d-key { fill: #3b4549; stroke: #1d2427; stroke-width: .4; } .d-key-ink { fill: #e7ecea; font-family: var(--f-mono); }
+.d-term { fill: #2f7d4c; } .d-contact { fill: #d3aa48; } .d-contact-in { fill: #b8902f; } .d-bg-hole { fill: var(--mat); }
+.d-handset { fill: #20282c; stroke: #3c474c; stroke-width: .8; } .d-tray { fill: #e4e7e3; stroke: #b9c0bd; stroke-width: .6; }
+.d-cardzone { fill: #2b3438; stroke: #4a565b; stroke-width: .6; } .d-nfc { fill: none; stroke: #8c979b; stroke-width: .8; stroke-dasharray: 2 1.4; }
+.ref-h { font: 800 26px var(--f-display); text-transform: uppercase; letter-spacing: .02em; margin: 36px 0 12px; }
+table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
+
+/* ── Progress and sync ─────────────────── */
+.sync-btn { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2); font-weight: 600; font-size: 14px; cursor: pointer; flex: none; }
+.sync-btn:hover { color: var(--ink); border-color: var(--ink-3); }
+.sync-btn .n { font-family: var(--f-mono); color: var(--ink); }
+.sync-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.sync-btn[data-cloud="on"] .dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+.sync-btn[data-cloud="connecting"] .dot { background: var(--warn); }
+.sync-dlg { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(6px); overflow-y: auto; }
+.sync-card { position: relative; width: min(560px, 100%); padding: 26px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line-2); box-shadow: var(--shadow), 0 30px 80px -20px #000000a6; display: grid; gap: 18px; }
+.sync-card h2 { font: 900 34px/1 var(--f-display); text-transform: uppercase; }
+.sync-sub { color: var(--ink-3); margin-top: -10px; }
+.sync-card section { display: grid; gap: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+.sync-card h3 { font-size: 15px; } .sync-card section > p { font-size: 14px; color: var(--ink-2); }
+.sync-card .btn:not(.ghost) { --acc: var(--ok); --acc-ink: var(--bg); }
+.sync-card .btn.bad { --acc: var(--bad); background: var(--bad); border-color: var(--bad); }
+.sync-x { position: absolute; top: 12px; right: 14px; border: 0; background: transparent; font-size: 26px; line-height: 1; color: var(--ink-3); cursor: pointer; }
+.sync-code { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--term-bg); border: 1px solid var(--line); }
+.sync-code output { flex: 1 1 200px; min-width: 0; font: 600 22px var(--f-mono); letter-spacing: .08em; color: var(--term-ok); overflow-wrap: anywhere; user-select: all; }
+.sync-code.link output { font-size: 13px; letter-spacing: 0; font-weight: 400; color: var(--term-ink); }
+.sync-code .btn.ghost { color: var(--term-ink); border-color: #ffffff33; }
+.sync-load { display: flex; gap: 8px; flex-wrap: wrap; }
+.sync-load input { flex: 1 1 200px; min-width: 0; min-height: 40px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg); color: var(--ink); font: 600 16px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; }
+.sync-msg { font-size: 14px; } .sync-msg.ok { color: var(--ok); } .sync-msg.bad { color: var(--bad); }
+.sync-cloud { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; font-size: 14px; background: var(--panel-2); }
+.sync-cloud i { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--ink-3); }
+.sync-cloud.ok i { background: var(--ok); } .sync-cloud.warn i { background: var(--warn); } .sync-cloud.wait i { background: var(--warn); animation: pulse2 1s infinite; }
+.sync-in { display: grid; gap: 8px; padding: 14px; border-radius: 12px; border: 1px solid var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); } .sync-in span { font-size: 14px; color: var(--ink-2); }
+.sync-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.sync-danger h3 { color: var(--bad); }
+@media (max-width: 640px) { .sync-btn .long { display: none; } .theme-btn .long { display: none; } .theme-btn { padding: 0 6px; } }
+
+/* ── Triage desk ───────────────────────── */
+.triage { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 14px; align-items: start; }
+.tri-side { position: sticky; top: calc(76px + env(safe-area-inset-top, 0px)); display: grid; gap: 8px; }
+.tri-matrix { border-collapse: separate; border-spacing: 3px; font: 600 12.5px var(--f-mono); margin: 4px 0; }
+.tri-matrix th { font-weight: 500; color: var(--ink-3); text-align: left; padding: 2px 4px; } .tri-matrix td { text-align: center; padding: 6px 8px; border-radius: 5px; }
+.p1 { background: color-mix(in srgb, var(--bad) 30%, transparent); } .p2 { background: color-mix(in srgb, var(--warn) 28%, transparent); } .p3 { background: color-mix(in srgb, var(--warn) 14%, transparent); } .p4 { background: color-mix(in srgb, var(--ok) 14%, transparent); } .p5 { background: var(--panel-2); }
+.tri-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.tri-score { font-weight: 600; }
+.tri-queue { display: grid; gap: 10px; }
+.tri-card { padding: 16px 18px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--acc); display: grid; gap: 10px; }
+.tri-card.all-good { border-color: var(--ok); }
+.tri-card header { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.tri-p { font: 700 13px var(--f-mono); padding: 3px 9px; border-radius: 6px; border: 1px dashed var(--line-2); }
+.tri-text { font-size: 16.5px; }
+.tri-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tri-fields label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); }
+.tri-fields select { min-height: 36px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--bg); color: var(--ink); font: 14px var(--f-body); }
+.tri-fields label.good select { border-color: var(--ok); } .tri-fields label.bad select { border-color: var(--bad); }
+.tri-acts { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; }
+.tri-acts legend { font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-bottom: 4px; }
+.tri-acts label { display: flex; gap: 8px; align-items: flex-start; font-size: 14.5px; padding: 6px 8px; border-radius: 7px; cursor: pointer; }
+.tri-acts label:hover { background: var(--panel-2); } .tri-acts label.right { background: var(--ok-soft); } .tri-acts label.wrong { background: var(--bad-soft); }
+.tri-why { font-size: 14px; color: var(--ink-2); padding: 10px 12px; border-radius: 8px; background: var(--panel-2); }
+@media (max-width: 900px) { .triage { grid-template-columns: 1fr; } .tri-side { position: static; } .tri-fields { grid-template-columns: 1fr; } }
+
+/* ── Firewall lab ──────────────────────── */
+.fw { display: grid; grid-template-columns: 260px minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.fw-side { display: grid; gap: 6px; } .fw-side .btn { justify-self: start; margin-top: 8px; }
+.fw-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.fw-def { font-size: 13px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; }
+.fw-def select, .fw-list select, .fw-list input { min-height: 34px; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--bg); color: var(--ink); font: 13.5px var(--f-mono); }
+.fw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fw-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 9px; background: var(--panel-2); }
+.fw-list li.invalid { outline: 1.5px solid var(--bad); }
+.fw-n { font: 600 12px var(--f-mono); color: var(--ink-3); width: 18px; text-align: center; }
+.fw-w { font-size: 12.5px; color: var(--ink-3); }
+.fw-list input { width: 130px; } .fw-list input.fw-port { width: 64px; }
+.fw-act.allow { color: var(--ok); } .fw-act.deny { color: var(--bad); }
+.fw-btns { margin-left: auto; display: flex; gap: 2px; }
+.fw-btns button { width: 28px; height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; color: var(--ink-2); }
+.fw-btns button:disabled { opacity: .3; cursor: default; }
+.fw-default { background: transparent !important; border: 1px dashed var(--line-2); font-size: 13.5px; color: var(--ink-2); }
+.fw-default b.allow, .fw-res.allow { color: var(--ok); } .fw-default b.deny, .fw-res.deny { color: var(--bad); }
+.fw-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+.fw-t td span, .fw-t td b { display: block; } .fw-t td span { color: var(--ink-3); font-size: 11.5px; }
+.fw-t tr.ok td:last-child { box-shadow: inset 3px 0 0 var(--ok); } .fw-t tr.no td:last-child { box-shadow: inset 3px 0 0 var(--bad); background: var(--bad-soft); }
+.fw-res { font-weight: 700; text-transform: uppercase; }
+.fw-pass { margin-left: 8px; color: var(--ok); }
+.fw .done { margin-top: 12px; padding: 12px; border-radius: 8px; background: var(--ok-soft); font-size: 14px; }
+@media (max-width: 1150px) { .fw { grid-template-columns: 1fr 1fr; } .fw-side { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .fw { grid-template-columns: 1fr; } }
+
+/* ── Track drills ──────────────────────── */
+#drill-alt h3 { font: 900 32px/1 var(--f-display); text-transform: uppercase; }
+.drill-body { display: grid; gap: 12px; }
+.conn-art { display: grid; place-items: center; height: 150px; border-radius: 12px; background-color: var(--mat); background-image: radial-gradient(var(--mat-line) 1.2px, transparent 1.3px); background-size: 16px 16px; border: 1px solid var(--line); }
+.conn-art svg { width: min(260px, 70%); height: 120px; }
+.opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .opts.two { grid-template-columns: 1fr 1fr; }
+.opt { min-height: 44px; padding: 8px 12px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--panel-2); font-weight: 600; font-size: 14.5px; text-align: left; cursor: pointer; }
+.opt:hover:not(:disabled) { border-color: var(--acc); } .opt.right { border-color: var(--ok); background: var(--ok-soft); } .opt.wrong { border-color: var(--bad); background: var(--bad-soft); } .opt:disabled { cursor: default; }
+.drill-note { font-size: 14.5px; color: var(--ink-2); } .drill-note.good b { color: var(--ok); } .drill-note.bad b { color: var(--bad); }
+.drill-note .mono { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink-3); }
+.drill-big { font: 900 56px/1 var(--f-display); }
+.drill-q { font-size: 17px; } code.big { font-size: 1.1em; padding: 2px 8px; }
+.drill-form { display: flex; gap: 8px; flex-wrap: wrap; } .drill-form input { flex: 1 1 160px; min-width: 0; min-height: 40px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg); color: var(--ink); font: 600 16px var(--f-mono); }
+.mail { display: grid; gap: 6px; padding: 14px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); font-size: 14.5px; }
+.mail p { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; } .mail span { color: var(--ink-3); font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+@media (max-width: 520px) { .opts { grid-template-columns: 1fr; } }
+
 /* ── Levels, locks, progress, toast ─────── */
 .lvl + .lvl { margin-top: 10px; }
 .lv-head { display: flex; align-items: center; gap: 12px; padding: 6px 8px 8px; }
@@ -632,6 +744,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
       <a href="#network" data-track="net" data-nav="net"><i></i><span>Net<span class="long">work</span></span></a>
       <a href="#security" data-track="sec" data-nav="sec"><i></i><span>Sec<span class="long">urity</span></span></a>
     </nav>
+    <button type="button" class="sync-btn" id="sync-btn" aria-haspopup="dialog" aria-label="Progress and sync"><i class="dot" aria-hidden="true"></i><span class="n">0</span><span class="long">solved</span></button>
     <div class="theme-wrap"><button type="button" class="theme-btn" id="theme" aria-haspopup="menu" aria-expanded="false" aria-controls="palettes" title="Theme"><i class="sw sw-cur" aria-hidden="true"></i><span class="long">Theme</span></button><div class="palettes" id="palettes" role="menu" aria-label="Theme" hidden></div></div>
   </div>
 </header>
@@ -723,7 +836,8 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
       </div>
 
       <div class="tpanel" id="p-workbench" hidden>
-        <div class="tpanel-intro"><h2>Workbench</h2><p>Put devices on the mat, cable them port to port, give them addresses and press Ping. ARP, switching, routing, DHCP and NAT are drawn hop by hop.</p></div>
+        <div class="tpanel-intro"><h2 id="wb-h">Workbench</h2><p id="wb-p">Put devices on the mat, cable them port to port, give them addresses and press Ping. ARP, switching, routing, DHCP and NAT are drawn hop by hop.</p></div>
+        <div id="bench-alt" hidden></div>
         <div class="bench" id="bench-frame" data-track="net">
           <div class="b-side">
             <div class="panel"><p class="ins-k">Missions</p><div id="b-missions"></div></div>
@@ -742,7 +856,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
       </div>
 
       <div class="tpanel" id="p-drills" hidden>
-        <div class="tpanel-intro"><h2>Drills</h2><p>Short exercises that make the hardware stick.</p></div>
+        <div class="tpanel-intro"><h2>Drills</h2><p>Short exercises that make the hardware and the habits stick.</p></div>
         <div class="practice">
           <article class="drill">
             <p class="kick">Quiz · about a minute</p>
@@ -761,16 +875,18 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
             <p class="crimp-msg" id="crimp-msg" aria-live="polite"></p>
             <div class="foot"><button type="button" class="btn" id="crimp-check" disabled>Check the order</button><button type="button" class="btn ghost" id="crimp-reset">Start over</button></div>
           </article>
+          <article class="drill" id="drill-alt" hidden></article>
         </div>
       </div>
 
       <div class="tpanel" id="p-compare" hidden>
-        <div class="tpanel-intro"><h2>All eight, side by side</h2><p>The numbers that decide which box a network needs. Click a row to open it in Hardware.</p></div>
+        <div class="tpanel-intro"><h2 id="cmp-h">All eight, side by side</h2><p>The numbers that decide which device fits the job. Click a row to open it in Hardware.</p></div>
         <div class="table-wrap"><table class="cmp">
-          <thead><tr><th scope="col">Device</th><th scope="col">OSI layer</th><th scope="col">Ports</th><th scope="col">Fastest link</th><th scope="col">PoE</th><th scope="col">Configured with</th><th scope="col">Typical price</th></tr></thead>
+          <thead id="compare-head"></thead>
           <tbody id="compare-body"></tbody>
         </table></div>
-        <p class="cmp-note">Prices are typical US street prices and vary by brand and seller. Layer 1 is the cable and signal, 2 is Ethernet frames and MAC addresses, 3 is IP and routing, 4–7 cover ports, sessions and applications.</p>
+        <p class="cmp-note" id="compare-note"></p>
+        <div id="compare-ref"></div>
       </div>
     </div></div>
   </section>
@@ -784,7 +900,9 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 <footer><div class="wrap"><span>Ops Lab is a learning simulator. Every host, log, IP and key here is fictional; addresses come from ranges reserved for documentation.</span><span id="foot-progress"></span></div></footer>
 
 <script src="data.js"></script>
+<script src="data2.js"></script>
 <script src="term.js"></script>
+<script src="progress.js"></script>
 <script src="cases.js"></script>
 <script src="itdesk.js"></script>
 <script src="cases2.js"></script>
@@ -792,4 +910,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 <script src="guides2.js"></script>
 <script src="app.js"></script>
 <script src="bench.js"></script>
+<script src="workbench2.js"></script>
+<script src="drills.js"></script>
 <script src="shell.js"></script>
+<script src="sync.js"></script>

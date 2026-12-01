@@ -724,22 +724,21 @@ Tacos at 12:30? Reply by Thursday.
 
 // ── Case runner UI ──────────────────────────────────────────────────────────
 const TRACKS = { net: 'Network', sys: 'Sysadmin', sec: 'Security', it: 'IT Support' };
-const store = {
-  get() { try { return JSON.parse(localStorage.getItem('ops-solved') || '[]'); } catch (e) { return []; } },
-  add(id) { try { const s = new Set(store.get()); s.add(id); localStorage.setItem('ops-solved', JSON.stringify([...s])); } catch (e) { /* storage unavailable */ } },
-};
+const store = { get: () => OpsProgress.get(), add: id => OpsProgress.add(id) };
 const norm = s => String(s).trim().toLowerCase().replace(/^["'`]|["'`]$/g, '').replace(/\.$/, '');
 
-function openCase(id, root) {
-  const cs = CASES.find(c => c.id === id); if (!cs) return false;
-  const st = { answered: new Set(), hints: 0, solved: store.get().includes(id), lost: false };
+// `opts.practice` runs a case object outside the levels (the sandbox): nothing is recorded as solved.
+function openCase(id, root, opts = {}) {
+  const cs = typeof id === 'object' ? id : CASES.find(c => c.id === id); if (!cs) return false;
+  id = cs.id;
+  const st = { answered: new Set(), hints: 0, solved: !opts.practice && store.get().includes(id), lost: false };
   let m, term;
   const allObj = () => [...(cs.questions || []).map((q, i) => ({ q: true, i, text: q.text, done: st.answered.has(i) })), ...cs.objectives.map(o => ({ text: o.text, done: !!o.check(m) }))];
 
   root.innerHTML = `
     <div class="case" data-track="${cs.track}">
       <aside class="ticket">
-        <a class="tk-back" href="#${{ net: 'network', sys: 'sysadmin', sec: 'security', it: 'support' }[cs.track]}">← ${TRACKS[cs.track]} cases</a>
+        ${opts.practice ? '' : `<a class="tk-back" href="#${{ net: 'network', sys: 'sysadmin', sec: 'security', it: 'support' }[cs.track]}">← ${TRACKS[cs.track]} cases</a>`}
         <div class="tk-id"><span>${cs.no}</span><span class="sev sev-${cs.sev}">${cs.sev}</span><span>${cs.level}</span><span>~${cs.minutes} min</span></div>
         <h1 class="tk-title">${cs.title}</h1>
         <dl class="tk-meta"><div><dt>Host</dt><dd>${cs.host}</dd></div><div><dt>Reported by</dt><dd>${cs.from}</dd></div></dl>
@@ -772,9 +771,9 @@ function openCase(id, root) {
     if (done === list.length && !st.justSolved) {
       st.justSolved = true;
       root.querySelector('#tk-learned').hidden = false;
-      if (!st.solved) { st.solved = true; store.add(id); }
-      term?.printHTML(`<b>✔ All checks pass.</b> Ticket ${cs.no} can be closed. Read the debrief in the ticket.`, 't-ok');
-      window.dispatchEvent(new CustomEvent('ops-solved', { detail: id }));
+      if (!st.solved && !opts.practice) { st.solved = true; store.add(id); }
+      term?.printHTML(opts.practice ? '<b>✔ Every task is done.</b> Reset the machine to practise again.' : `<b>✔ All checks pass.</b> Ticket ${cs.no} can be closed. Read the debrief in the ticket.`, 't-ok');
+      if (!opts.practice) window.dispatchEvent(new CustomEvent('ops-solved', { detail: id }));
     }
   };
   const lab = (name, args) => {

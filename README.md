@@ -22,11 +22,21 @@ track, unlocks the next level.
 **Field guides.** Thirty-one short, practical topics across the four tracks, each with key ideas,
 commands to know, common mistakes and links to the cases that practise them.
 
-**Network hardware.** Eight devices drawn front and rear with numbered, clickable parts and per-port
-tooltips, plus a lesson for each, a find-the-part quiz, a T568B crimping drill and a comparison table.
+**Every track has the same six tabs:** Cases, Hardware, Workbench, Field guide, Drills and Compare.
 
-**Workbench.** Cable devices together, set addresses and ping. ARP, MAC learning, routing, DHCP and
-NAT are animated hop by hop, with four guided missions and a free build.
+| Track | Hardware | Workbench | Drill | Reference table |
+| --- | --- | --- | --- | --- |
+| IT Support | Laptop, dock, printer, desk phone | Ticket triage with the impact × urgency matrix | Name that connector | Desk connectors |
+| Sysadmin | Rack server, UPS, PDU, NAS | A Linux sandbox with practice tasks | chmod trainer | RAID levels |
+| Network | Eight network devices | Cable devices and watch ARP, routing, DHCP and NAT | Crimp a T568B cable | — |
+| Security | Security key, IP camera, badge reader, HSM | Firewall rule lab (first match wins) | Spot the phish | Sign-in methods |
+
+Hardware is drawn front and rear with numbered, clickable parts and per-port tooltips, each with a
+lesson, and every track has a find-the-part quiz.
+
+**Progress across devices.** In the Claude artifact, progress is saved to your Claude account
+automatically. Anywhere, the Progress button gives a short code (like `OPS-A000-07Y`) and a sync link;
+enter the code or open the link on another device and the solved cases merge.
 
 **Themes.** Five colour palettes (Aurora, Deep sea, Ember, Daylight, Mint), or Auto to follow the system.
 
@@ -56,14 +66,17 @@ Then open <http://localhost:8000>.
 | --- | --- |
 | `index.html` | Layout and styles (five colour palettes) |
 | `shell.js` | Routing, home board, track pages, field-guide reader |
+| `progress.js`, `sync.js` | Solved-case store, progress codes, sync links and Claude account sync |
 | `term.js` | The simulated host, shell and terminal UI |
 | `cases.js` | First case batch, the case view and shared case helpers |
 | `itdesk.js` | Helpdesk console (cmdlets over a simulated directory) and the IT Support cases |
 | `cases2.js` | Second case batch and the five unlockable levels |
 | `guides.js`, `guides2.js` | Field-guide content |
-| `data.js` | Network device catalogue |
+| `data.js`, `data2.js` | Device catalogues, per-track compare columns and reference tables |
 | `app.js` | Device viewer, lesson, quiz, crimping drill, comparison table |
-| `bench.js` | Workbench topology editor and IPv4/Ethernet simulation |
+| `bench.js` | Network workbench: topology editor and IPv4/Ethernet simulation |
+| `workbench2.js` | Triage desk, Linux sandbox and firewall lab |
+| `drills.js` | Connector, chmod and phishing drills |
 
 To add a case, push an entry onto `OpsCases.CASES` and add its id to a level in `cases2.js`: a `setup(m)` that builds the machine, a list of
 `objectives` with `check(m)` functions, optional `questions`, `hints` and a `learned` debrief.
@@ -71,4 +84,4 @@ To add a case, push an entry onto `OpsCases.CASES` and add its id to a level in 
 ## Scope
 
 Hosts, logs, IPs and keys are fictional. Addresses come from ranges reserved for documentation
-(RFC 5737) and private ranges; example domains use `.example`. Progress is stored only in your browser.
+(RFC 5737) and private ranges; example domains use `.example`. Progress is stored in your browser (and your Claude account inside the artifact); a progress code records only which cases are solved.

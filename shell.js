@@ -9,10 +9,10 @@ const { CASES, LEVELS } = OpsCases;
 const SLUG = { net: 'network', sys: 'sysadmin', sec: 'security', it: 'support' };
 const TRACK_OF = { network: 'net', sysadmin: 'sys', security: 'sec', support: 'it' };
 const INFO = {
-  it: { name: 'IT Support', blurb: 'The front line: accounts, printers, mailboxes, file access and the people on the other end of the phone.', tabs: ['cases', 'guide'], bullets: ['Lockouts, resets and new starters', 'Print queues, shares and full mailboxes', 'BitLocker keys and verifying callers'] },
-  sys: { name: 'Sysadmin', blurb: 'Keep Linux servers alive: services, disks, memory, certificates, backups and the 3 a.m. pages that come with them.', tabs: ['cases', 'guide'], bullets: ['Full disks, OOM kills and runaway jobs', 'Expired certificates and broken services', 'Backups that only look like they work'] },
+  it: { name: 'IT Support', blurb: 'The front line: accounts, printers, mailboxes, file access and the people on the other end of the phone.', tabs: ['cases', 'hardware', 'workbench', 'guide', 'drills', 'compare'], bullets: ['Lockouts, resets and new starters', 'Print queues, shares and full mailboxes', 'BitLocker keys and verifying callers'] },
+  sys: { name: 'Sysadmin', blurb: 'Keep Linux servers alive: services, disks, memory, certificates, backups and the 3 a.m. pages that come with them.', tabs: ['cases', 'hardware', 'workbench', 'guide', 'drills', 'compare'], bullets: ['Full disks, OOM kills and runaway jobs', 'Expired certificates and broken services', 'Backups that only look like they work'] },
   net: { name: 'Network', blurb: 'From the cable in the wall to the packet leaving the building: the hardware, addressing, routing and DNS behind every outage.', tabs: ['cases', 'hardware', 'workbench', 'guide', 'drills', 'compare'], bullets: ['8 devices to take apart, panel by panel', 'A workbench that animates ARP, routing and NAT', 'Dead routes, DNS zones, duplex and IP conflicts'] },
-  sec: { name: 'Security', blurb: 'Read the attack in the logs, close the hole, evict the intruder and harden what is left.', tabs: ['cases', 'guide'], bullets: ['Brute force, SQL injection and leaked secrets', 'Break-ins, privilege escalation and ransomware', 'Phishing, headers and mail filtering'] },
+  sec: { name: 'Security', blurb: 'Read the attack in the logs, close the hole, evict the intruder and harden what is left.', tabs: ['cases', 'hardware', 'workbench', 'guide', 'drills', 'compare'], bullets: ['Brute force, SQL injection and leaked secrets', 'Break-ins, privilege escalation and ransomware', 'Phishing, headers and mail filtering'] },
 };
 const TAB_LABEL = { cases: 'Cases', hardware: 'Hardware', workbench: 'Workbench', guide: 'Field guide', drills: 'Drills', compare: 'Compare' };
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } } };
@@ -54,7 +54,7 @@ function renderHome() {
   $('#board-count').textContent = `${CASES.length} incidents · ${done.size} solved`;
   $('#hero-progress').innerHTML = progressHTML();
   const guides = Object.values(OpsGuides).reduce((n, g) => n + g.length, 0);
-  $('#hero-stats').innerHTML = `<span><b>${CASES.length}</b> cases in ${LEVELS.length} levels</span><span><b>${guides}</b> field guides</span><span><b>${DEVICES.length}</b> devices</span><span><b>4</b> workbench missions</span>`;
+  $('#hero-stats').innerHTML = `<span><b>${CASES.length}</b> cases in ${LEVELS.length} levels</span><span><b>${guides}</b> field guides</span><span><b>${DEVICES.length}</b> devices</span><span><b>4</b> workbenches</span>`;
   const next = LEVELS.flatMap(l => l.ids).find(id => !done.has(id) && OpsCases.isUnlocked(id)) || LEVELS[0].ids[0];
   $('#hero-start').href = '#case-' + next;
   $('#hero-start').textContent = done.size ? 'Take the next ticket' : 'Take the first ticket';
@@ -95,8 +95,23 @@ function renderTrack(t, tab, topic) {
       ${progressHTML()}<div class="board" data-track="${t}">${levelBoard(c => c.track === t, true)}</div>`;
   }
   if (tab === 'guide') renderGuide(t, topic);
+  if (['hardware', 'drills', 'compare'].includes(tab)) window.NetLab?.setTrack(t);
   if (tab === 'hardware') requestAnimationFrame(() => window.NetLab?.relayout());
+  if (tab === 'workbench') {
+    const net = t === 'net', alt = $('#bench-alt');
+    $('#bench-frame').hidden = !net; alt.hidden = net;
+    const [h, p] = net ? ['Workbench', 'Put devices on the mat, cable them port to port, give them addresses and press Ping. ARP, switching, routing, DHCP and NAT are drawn hop by hop.'] : OpsBench2.intro[t];
+    $('#wb-h').textContent = h; $('#wb-p').textContent = p;
+    if (!net) OpsBench2.mount(t, alt);
+  }
+  if (tab === 'drills') {
+    $('#crimp').hidden = t !== 'net'; $('#drill-alt').hidden = t === 'net';
+    if (t !== 'net') OpsDrills.mount(t, $('#drill-alt'));
+  }
+  if (tab === 'compare') $('#cmp-h').textContent = `All ${DEVICES.filter(d => d.track === t).length}, side by side`;
+  lastTrack = { t, tab, topic };
 }
+let lastTrack = null;
 function renderGuide(t, topic) {
   const list = OpsGuides[t];
   const g = list.find(x => x.id === topic) || list.find(x => x.id === guideSel[t]) || list[0];
@@ -131,7 +146,7 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   let view = 'home', t = null, tab = 'cases', topic = null, caseId = null;
   if (h.startsWith('case-')) { caseId = h.slice(5); view = CASES.some(c => c.id === caseId) ? 'case' : 'home'; t = CASES.find(c => c.id === caseId)?.track; }
-  else if (h.startsWith('hw-')) { view = 'track'; t = 'net'; tab = 'hardware'; window.NetLab?.setDevice(h.slice(3)); }
+  else if (h.startsWith('hw-')) { view = 'track'; t = DEVICES.find(d => d.id === h.slice(3))?.track || 'net'; tab = 'hardware'; window.NetLab?.setDevice(h.slice(3)); }
   else {
     const [slug, sub, ...rest] = h.split('-');
     if (TRACK_OF[slug]) { view = 'track'; t = TRACK_OF[slug]; if (sub && INFO[t].tabs.includes(sub)) tab = sub; if (sub === 'guide' && rest.length) topic = rest.join('-'); }
@@ -154,6 +169,15 @@ window.addEventListener('hashchange', route);
 
 // A solve can open the next level: say so, once.
 let openBefore = OpsCases.unlockedLevels();
+// Progress that arrives from another device (cloud sync, a code or a link) redraws what is on screen.
+window.addEventListener('ops-progress', e => {
+  footer();
+  if (e.detail?.source === 'local') return;
+  openBefore = OpsCases.unlockedLevels();
+  if (!$('#v-home').hidden) renderHome();
+  else if (!$('#v-track').hidden && lastTrack && (lastTrack.tab === 'cases' || lastTrack.tab === 'guide')) renderTrack(lastTrack.t, lastTrack.tab, lastTrack.topic);
+  else if (!$('#v-case').hidden && $('.locked-case')) { last = null; route(); }
+});
 window.addEventListener('ops-solved', () => {
   footer();
   const now = OpsCases.unlockedLevels();

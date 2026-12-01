@@ -243,6 +243,109 @@ const PRIM = {
     c.draw(s.p, R(s.x - 4.3, s.y - 2.3, 8.6, 4.6, 'd-rim', 1.6) + R(s.x - 3.5, s.y - 1.5, 7, 3, 'd-hole', 1.2), { x: s.x - 4.3, y: s.y - 2.3, w: 8.6, h: 4.6 }, 'Security slot');
   },
   text(s, c) { c.deco(T(s.x, s.y, s.s, s.size, ink(s) + (s.muted ? ' d-muted' : ''), s.anchor || 'start', s.weight || 500)); },
+  // ── Connectors and parts for desk, server-room and security hardware ──
+  usbc(s, c) {
+    for (let i = 0; i < (s.n || 1); i++) {
+      const x = s.x + i * (s.pitch || 12), y = s.y;
+      c.draw(s.p, R(x - 0.6, y - 0.6, 10, 4, 'd-rim', 2) + R(x, y, 8.8, 2.8, 'd-hole', 1.4) + R(x + 2, y + 1.1, 4.8, 0.6, 'd-tongue'), { x: x - 0.6, y: y - 0.6, w: 10, h: 4 }, s.tip || 'USB-C');
+    }
+    if (s.label) c.deco(T(s.x, s.labelBelow ? s.y + 8 : s.y - 2.2, s.label, 2.4, ink(s), 'start', 700));
+  },
+  hdmi(s, c) {
+    const { x, y } = s;
+    c.draw(s.p, `<path d="M${x - 0.7},${y - 0.7} h15.4 v3.6 l-1.8,1.8 h-11.8 l-1.8,-1.8 z" class="d-rim"/><path d="M${x},${y} h14 v3 l-1.4,1.4 h-11.2 l-1.4,-1.4 z" class="d-hole"/>` + R(x + 2.2, y + 1.2, 9.6, 1, 'd-tongue'), { x: x - 0.7, y: y - 0.7, w: 15.4, h: 6.1 }, s.tip || 'HDMI');
+    if (s.label) c.deco(T(x, s.labelBelow ? y + 9 : y - 2.2, s.label, 2.4, ink(s), 'start', 700));
+  },
+  dp(s, c) {
+    for (let i = 0; i < (s.n || 1); i++) {
+      const x = s.x + i * (s.pitch || 20), y = s.y;
+      c.draw(s.p, `<path d="M${x - 0.7},${y - 0.7} h17.4 v4 l-2,2 h-15.4 z" class="d-rim"/><path d="M${x},${y} h16 v3.4 l-1.6,1.6 h-14.4 z" class="d-hole"/>` + R(x + 2, y + 1.4, 11, 1, 'd-tongue'), { x: x - 0.7, y: y - 0.7, w: 17.4, h: 6.7 }, s.tip || 'DisplayPort');
+    }
+    if (s.label) c.deco(T(s.x, s.labelBelow ? s.y + 9.4 : s.y - 2.2, s.label, 2.4, ink(s), 'start', 700));
+  },
+  usbb(s, c) {
+    const { x, y } = s;
+    c.draw(s.p, `<path d="M${x - 0.7},${y + 1.4} l2.1,-2.1 h5.2 l2.1,2.1 v7 h-9.4 z" class="d-rim"/><path d="M${x},${y + 1.6} l1.6,-1.6 h4.6 l1.6,1.6 v6.4 h-7.8 z" class="d-hole"/>` + R(x + 2.2, y + 2.6, 3.4, 3.2, 'd-tongue'), { x: x - 0.7, y: y - 0.7, w: 9.4, h: 9.2 }, s.tip || 'USB-B');
+    if (s.label) c.deco(T(x, y - 2.4, s.label, 2.4, ink(s), 'start', 700));
+  },
+  audio(s, c) {
+    c.draw(s.p, C(s.x, s.y, 2.2, 'd-rim') + C(s.x, s.y, 1.25, 'd-hole'), { x: s.x - 2.4, y: s.y - 2.4, w: 4.8, h: 4.8 }, s.tip || '3.5 mm headset jack');
+    if (s.label) c.deco(T(s.x, s.y + 6, s.label, 2.3, ink(s), 'middle', 600));
+  },
+  sd(s, c) {
+    c.draw(s.p, R(s.x - 0.6, s.y - 0.6, s.w + 1.2, 3.2, 'd-rim', 0.8) + R(s.x, s.y, s.w, 2, 'd-hole', 0.6), { x: s.x - 0.6, y: s.y - 0.6, w: s.w + 1.2, h: 3.2 }, s.tip || 'Card slot');
+    if (s.label) c.deco(T(s.x, s.y - 2, s.label, 2.3, ink(s), 'start', 700));
+  },
+  dsub(s, c) {
+    const pins = s.pins || 15, w = pins === 15 ? 17 : 15, h = pins === 15 ? 7.4 : 6.4, { x, y } = s;
+    let svg = R(x - 4, y - 0.8, w + 8, h + 1.6, 'd-rim', 0.8) + C(x - 2, y + h / 2, 0.9, 'd-hole') + C(x + w + 2, y + h / 2, 0.9, 'd-hole') + `<path d="M${x},${y} h${w} l-1.2,${h} h-${w - 2.4} z" class="d-hole"/>`;
+    const rows = pins === 15 ? [5, 5, 5] : [5, 4];
+    rows.forEach((n, r) => { for (let k = 0; k < n; k++) svg += C(x + (w - (n - 1) * 2.8) / 2 + k * 2.8, y + 1.6 + r * (pins === 15 ? 2.2 : 3), 0.45, 'd-pin'); });
+    c.draw(s.p, svg, { x: x - 4, y: y - 0.8, w: w + 8, h: h + 1.6 }, s.tip || (pins === 15 ? 'VGA (DE-15)' : 'Serial (DE-9)'));
+    if (s.label) c.deco(T(x - 4, y - 2.6, s.label, 2.4, ink(s), 'start', 700));
+  },
+  bay(s, c) {
+    const { out } = grid(s);
+    for (const p of out) {
+      const W = s.w, H = s.h; let svg = R(p.x, p.y, W, H, 'd-bay', 0.8) + R(p.x + 1.2, p.y + 1.2, W - 2.4, H - 2.4, 'd-bay-face', 0.6);
+      const vert = H > W;
+      for (let k = 0; k < (vert ? 10 : 6); k++) svg += vert ? R(p.x + 3, p.y + 6 + k * (H - 18) / 10, W - 6, 0.8, 'd-slot', 0.4) : R(p.x + W * 0.32 + k * (W * 0.55 / 6), p.y + 2.4, 0.8, H - 4.8, 'd-slot', 0.4);
+      svg += R(vert ? p.x + W / 2 - 4 : p.x + 2, vert ? p.y + H - 6 : p.y + H / 2 - 2, vert ? 8 : 3, vert ? 3 : 4, 'd-handle', 1);
+      const lx = vert ? p.x + 3 : p.x + W - 5, ly = vert ? p.y + 2.4 : p.y + 2;
+      svg += R(lx, ly, 1.8, 1.1, 'd-led-g blink', 0.3) + R(vert ? lx + 3 : lx, vert ? ly : ly + 2.2, 1.8, 1.1, p.i === s.fault ? 'd-led-a' : 'd-led-off', 0.3);
+      c.draw(s.p, svg, { x: p.x, y: p.y, w: W, h: H }, tipFor(s, p));
+    }
+  },
+  outlet(s, c) {
+    const { out } = grid(s);
+    for (const p of out) {
+      const big = s.c19, W = big ? 13 : 11, H = big ? 9.5 : 9, { x, y } = p;
+      let svg = `<path d="M${x - 0.8},${y + 1.4} l2.2,-2.2 h${W - 2.8} l2.2,2.2 v${H} h-${W + 1.6} z" class="d-iec"/><path d="M${x},${y + 1.6} l1.6,-1.6 h${W - 3.2} l1.6,1.6 v${H - 1.6} h-${W} z" class="d-outlet"/>`;
+      svg += big ? R(x + 2.2, y + 4.6, 2.4, 1, 'd-hole') + R(x + W - 4.6, y + 4.6, 2.4, 1, 'd-hole') + R(x + W / 2 - 0.5, y + 1.6, 1, 2.4, 'd-hole') : R(x + 2.2, y + 4.4, 1, 2.6, 'd-hole') + R(x + W - 3.2, y + 4.4, 1, 2.6, 'd-hole') + R(x + W / 2 - 0.5, y + 1.8, 1, 2.2, 'd-hole');
+      c.draw(s.p, svg, { x: x - 0.8, y: y - 0.8, w: W + 1.6, h: H + 0.8 }, tipFor(s, p));
+      if (s.leds) c.draw(s.ledP ?? s.p, R(x + W / 2 - 1, y - 3, 2, 1.2, p.i % 5 === 3 ? 'd-led-off' : 'd-led-g', 0.3), { x: x + W / 2 - 1.4, y: y - 3.4, w: 2.8, h: 2 }, `Outlet ${p.num} LED`);
+      if (s.numbers) c.deco(T(x + W / 2, y + H + 3.6, String(p.num), 2.3, ink(s), 'middle', 600));
+    }
+    if (s.label) c.deco(T(out[0].x - 0.8, out[0].y - (s.leds ? 5 : 2.4), s.label, 2.4, ink(s), 'start', 700));
+  },
+  lens(s, c) {
+    c.draw(s.p, C(s.cx, s.cy, s.r, 'd-lens-rim') + C(s.cx, s.cy, s.r * 0.72, 'd-lens') + C(s.cx, s.cy, s.r * 0.38, 'd-lens-core') + C(s.cx - s.r * 0.2, s.cy - s.r * 0.22, s.r * 0.12, 'd-glint'), { x: s.cx - s.r, y: s.cy - s.r, w: s.r * 2, h: s.r * 2 }, s.tip || 'Lens');
+  },
+  irring(s, c) {
+    let svg = '';
+    for (let i = 0; i < (s.n || 12); i++) { const t = i / (s.n || 12) * Math.PI * 2; svg += C(s.cx + Math.cos(t) * s.r, s.cy + Math.sin(t) * s.r, s.dot || 2.2, 'd-ir'); }
+    c.draw(s.p, svg, { x: s.cx - s.r - 3, y: s.cy - s.r - 3, w: s.r * 2 + 6, h: s.r * 2 + 6 }, s.tip || 'Infrared LEDs');
+  },
+  keypad(s, c) {
+    const labels = s.labels || ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+    let svg = '';
+    for (let r = 0; r < s.rows; r++) for (let k = 0; k < s.cols; k++) {
+      const i = r * s.cols + k, x = s.x + k * s.pitch, y = s.y + r * (s.pitchY || s.pitch), kw = s.kw || s.pitch - 1.6, kh = s.kh || (s.pitchY || s.pitch) - 1.6;
+      svg += R(x, y, kw, kh, 'd-key', 1.2) + (labels[i] ? T(x + kw / 2, y + kh / 2 + 1.2, labels[i], Math.min(3.4, kh * 0.5), 'd-key-ink', 'middle', 600) : '');
+    }
+    c.draw(s.p, svg, { x: s.x, y: s.y, w: s.cols * s.pitch, h: s.rows * (s.pitchY || s.pitch) }, s.tip || 'Keypad');
+  },
+  slot2(s, c) {
+    c.draw(s.p, R(s.x - 1, s.y - 1, s.w + 2, (s.h || 2.6) + 2, 'd-rim', 1) + R(s.x, s.y, s.w, s.h || 2.6, 'd-hole', 0.6), { x: s.x - 1, y: s.y - 1, w: s.w + 2, h: (s.h || 2.6) + 2 }, s.tip || 'Slot');
+    if (s.label) c.deco(T(s.x, s.y + (s.h || 2.6) + 4.2, s.label, 2.3, ink(s), 'start', 700));
+  },
+  terminal(s, c) {
+    let svg = R(s.x, s.y, s.n * 5 + 1, 7, 'd-term', 0.6);
+    for (let i = 0; i < s.n; i++) svg += C(s.x + 3 + i * 5, s.y + 3.5, 1.5, 'd-rim') + L(s.x + 2 + i * 5, s.y + 3.5, s.x + 4 + i * 5, s.y + 3.5, 'd-cross');
+    c.draw(s.p, svg, { x: s.x, y: s.y, w: s.n * 5 + 1, h: 7 }, s.tip || 'Screw terminals');
+    if (s.labels) s.labels.forEach((t, i) => c.deco(T(s.x + 3 + i * 5, s.y + 10.4, t, 1.9, ink(s), 'middle', 600)));
+    if (s.label) c.deco(T(s.x, s.y - 2.2, s.label, 2.4, ink(s), 'start', 700));
+  },
+  contact(s, c) {
+    c.draw(s.p, C(s.x, s.y, s.r, 'd-contact') + C(s.x, s.y, s.r * 0.7, 'd-contact-in') + C(s.x, s.y, s.r * 0.36, 'd-contact'), { x: s.x - s.r, y: s.y - s.r, w: s.r * 2, h: s.r * 2 }, s.tip || 'Touch sensor');
+  },
+  hole(s, c) { c.draw(s.p, C(s.x, s.y, s.r + 0.8, 'd-rim') + C(s.x, s.y, s.r, 'd-bg-hole'), { x: s.x - s.r - 0.8, y: s.y - s.r - 0.8, w: (s.r + 0.8) * 2, h: (s.r + 0.8) * 2 }, s.tip || 'Hole'); },
+  plug(s, c) { c.draw(s.p, R(s.x, s.y, s.w, s.h, 'd-rim', 0.8) + R(s.x + s.w * 0.25, s.y + s.h * 0.3, s.w * 0.5, s.h * 0.4, 'd-hole', 0.5), { x: s.x, y: s.y, w: s.w, h: s.h }, s.tip || 'Connector'); },
+  panel(s, c) {
+    let svg = R(s.x, s.y, s.w, s.h, s.cls || 'd-plate', s.r ?? 1.5);
+    if (s.lines) s.lines.forEach((t, i) => { svg += T(s.x + (s.center ? s.w / 2 : 3), s.y + 5 + i * 4.2, t, s.size || 3, s.ink === 'dark' ? 'd-ink' : 'd-silk', s.center ? 'middle' : 'start', i === 0 ? 700 : 500); });
+    s.p ? c.draw(s.p, svg, { x: s.x, y: s.y, w: s.w, h: s.h }, s.tip) : c.deco(svg, { x: s.x, y: s.y, w: s.w, h: s.h });
+  },
 };
 const T568B_ORDER = typeof T568B !== 'undefined' ? T568B : [];
 
@@ -272,7 +375,9 @@ function drawView(view) {
 }
 
 // ── State ────────────────────────────────────────────────────────────────────
-const S = { dev: null, view: 'front', labels: true, parts: null, fit: null, vb: null, sel: null, quiz: null, hover: null };
+const S = { dev: null, track: 'net', view: 'front', labels: true, parts: null, fit: null, vb: null, sel: null, quiz: null, hover: null };
+const SLUGS = { net: 'network', it: 'support', sys: 'sysadmin', sec: 'security' };
+const pool = () => DEVICES.filter(d => (d.track || 'net') === S.track);
 const byId = id => DEVICES.find(d => d.id === id);
 const catOf = (d, n) => d.parts.find(p => p.n === n);
 
@@ -280,7 +385,7 @@ const stage = $('#stage'), svg = $('#stage svg'), badges = $('#badges'), tip = $
 
 // ── Device strip: each card carries a small drawing of the device's front ────
 function renderRack() {
-  $('#rack-units').innerHTML = DEVICES.map(d => {
+  $('#rack-units').innerHTML = pool().map(d => {
     const v = drawView(d.views.front), b = v.bounds, p = 4;
     const art = v.svg.replace(/<g class="hits">[\s\S]*<\/g>$/, '');
     return `<button class="ru" type="button" data-id="${d.id}" aria-pressed="false" role="listitem">
@@ -292,7 +397,8 @@ function renderRack() {
 }
 
 function setDevice(id, fromUser) {
-  const d = byId(id) || DEVICES[0];
+  const d = byId(id) || pool()[0];
+  if ((d.track || 'net') !== S.track) { S.track = d.track || 'net'; renderRack(); }
   if (S.quiz) endQuiz(true);
   S.dev = d; S.view = 'front'; S.sel = null;
   $$('#rack-units .ru').forEach(b => { const on = b.dataset.id === d.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -304,7 +410,7 @@ function setDevice(id, fromUser) {
   $('#quiz-dev').textContent = d.short;
   $('#quiz-count').textContent = `${Math.min(6, d.parts.length)} questions`;
   renderViewToggle(); renderViewer(); renderPartCard(); renderLesson(); renderCompare();
-  if (fromUser) store.set('nl-dev', d.id);
+  if (fromUser) store.set('nl-dev-' + S.track, d.id);
 }
 
 // ── Viewer ───────────────────────────────────────────────────────────────────
@@ -488,7 +594,7 @@ $('#labels-toggle').addEventListener('click', e => {
   S.labels = !S.labels; e.currentTarget.setAttribute('aria-pressed', S.labels); placeBadges();
 });
 $('#quiz-start').addEventListener('click', startQuiz);
-$('#quiz-start-2').addEventListener('click', () => { location.hash = 'network-hardware'; setTimeout(startQuiz, 60); });
+$('#quiz-start-2').addEventListener('click', () => { location.hash = SLUGS[S.track] + '-hardware'; setTimeout(startQuiz, 60); });
 let rz;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const keep = S.vb && S.fit ? S.fit.w / S.vb.w : 1; renderViewer(); if (keep > 1.02 && S.sel) flyToPart(S.sel); }, 120); });
 
@@ -616,14 +722,18 @@ function hl(text) {
 
 // ── Compare table ───────────────────────────────────────────────────────────
 function renderCompare() {
-  $('#compare-body').innerHTML = DEVICES.map(d => `
+  const spec = TRACK_COMPARE[S.track];
+  $('#compare-head').innerHTML = `<tr><th scope="col">Device</th>${spec.cols.map(([, label]) => `<th scope="col">${esc(label)}</th>`).join('')}</tr>`;
+  $('#compare-body').innerHTML = pool().map(d => `
     <tr data-id="${d.id}" class="${d.id === S.dev.id ? 'on' : ''}" tabindex="0">
       <th scope="row"><b>${esc(d.short)}</b><span>${esc(d.name)}</span></th>
-      <td>${esc(d.compare.layer)}</td><td>${esc(d.compare.ports)}</td><td>${esc(d.compare.speed)}</td>
-      <td>${esc(d.compare.poe)}</td><td>${esc(d.compare.config)}</td><td class="num">${esc(d.compare.price)}</td>
+      ${spec.cols.map(([k], i) => `<td${i === spec.cols.length - 1 ? ' class="num"' : ''}>${esc(d.compare[k] ?? '—')}</td>`).join('')}
     </tr>`).join('');
+  $('#compare-note').textContent = spec.note;
+  const ref = REF_TABLES[S.track];
+  $('#compare-ref').innerHTML = ref ? `<h3 class="ref-h">${esc(ref.title)}</h3><div class="table-wrap"><table class="cmp ref"><thead><tr>${ref.cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${ref.rows.map(r => `<tr>${r.map((v, i) => i ? `<td>${esc(v)}</td>` : `<th scope="row"><b>${esc(v)}</b></th>`).join('')}</tr>`).join('')}</tbody></table></div>${ref.foot ? `<p class="cmp-note">${esc(ref.foot)}</p>` : ''}` : '';
   $$('#compare-body tr').forEach(tr => {
-    const go = () => { setDevice(tr.dataset.id, true); location.hash = 'network-hardware'; };
+    const go = () => { setDevice(tr.dataset.id, true); location.hash = SLUGS[S.track] + '-hardware'; };
     tr.addEventListener('click', go);
     tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
@@ -665,11 +775,16 @@ $('#crimp-reset').addEventListener('click', () => { crimpReset(); $('#crimp-msg'
 // ── Boot ────────────────────────────────────────────────────────────────────
 renderRack();
 const fromHash = (location.hash || '').replace(/^#hw-/, '');
-setDevice(byId(fromHash) ? fromHash : (byId(store.get('nl-dev')) ? store.get('nl-dev') : 'home'), false);
+setDevice(byId(fromHash) ? fromHash : (byId(store.get('nl-dev-net')) ? store.get('nl-dev-net') : 'home'), false);
 crimpReset();
 // The shell owns routing; it calls these when the hardware tab is shown or a device link is opened.
 window.NetLab = {
   setDevice: id => { if (byId(id) && id !== S.dev.id) setDevice(id, true); },
+  // Each track has its own shelf of devices; switching tracks restores the last device viewed there.
+  setTrack: t => { if (t === S.track || !TRACK_COMPARE[t]) return; S.track = t; renderRack(); const saved = store.get('nl-dev-' + t); setDevice(pool().some(d => d.id === saved) ? saved : pool()[0].id, false); },
+  track: () => S.track,
+  // Renders a list of drawing primitives (used by the connector drill): { svg, bounds }.
+  drawShapes: shapes => drawView({ shapes }),
   relayout: () => { if (stage.offsetParent) { renderViewer(); placeBadges(); } },
 };
 })();
