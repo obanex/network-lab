@@ -1,5 +1,7 @@
 # Ops Lab
 
+*A Franex Labs project.*
+
 Learn IT support, Linux administration, networking and security by fixing real incidents on simulated machines.
 Everything runs in the browser: no backend, no build step, no dependencies.
 
@@ -7,7 +9,7 @@ Everything runs in the browser: no backend, no build step, no dependencies.
 
 ## What's inside
 
-**Cases.** Twenty-five incidents, each a simulated machine with something wrong. You get a ticket and a
+**Cases.** Forty incidents, each a simulated machine with something wrong. You get a ticket and a
 terminal; the checklist is evaluated against the machine's live state after every command, so a fix
 only counts if it actually works. There are **40 cases, ten per track**, in **eight levels of five**: every five you solve, in any
 track, unlocks the next level.
@@ -86,3 +88,7 @@ To add a case, push an entry onto `OpsCases.CASES` and add its id to a level in 
 
 Hosts, logs, IPs and keys are fictional. Addresses come from ranges reserved for documentation
 (RFC 5737) and private ranges; example domains use `.example`. Progress is stored in your browser (and your Claude account inside the artifact); a progress code records only which cases are solved.
+
+---
+
+© 2026 Franex Labs. All rights reserved.

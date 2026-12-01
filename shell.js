@@ -67,7 +67,17 @@ function renderHome() {
   }).join('');
   footer();
 }
-const footer = () => { $('#foot-progress').textContent = `${solved().size} of ${CASES.length} cases solved on this device`; };
+const FOOT_TRACKS = [['it', 'support', 'IT Support'], ['sys', 'sysadmin', 'Sysadmin'], ['net', 'network', 'Network'], ['sec', 'security', 'Security']];
+const footer = () => {
+  const done = solved(), per = FOOT_TRACKS.map(([t, slug, name]) => { const all = CASES.filter(c => c.track === t); return { t, slug, name, n: all.filter(c => done.has(c.id)).length, of: all.length }; });
+  $('#foot-tracks').innerHTML = per.map(p => `<li><a href="#${p.slug}" data-track="${p.t}"><i class="dot" aria-hidden="true"></i><span class="t">${p.name}</span><span class="n">${p.n}/${p.of}</span></a></li>`).join('');
+  const open = OpsCases.unlockedLevels();
+  $('#foot-progress').innerHTML = `<p class="big">${done.size}<small>of ${CASES.length} cases solved</small></p><p class="lv">Level ${open} of ${LEVELS.length} · ${esc(LEVELS[open - 1].name)}</p>
+    <div class="foot-bars">${per.map(p => `<div data-track="${p.t}"><span>${p.name.replace(' Support', '')}</span><span class="track"><i style="width:${p.of ? p.n / p.of * 100 : 0}%"></i></span><b>${p.n}/${p.of}</b></div>`).join('')}</div>`;
+};
+$('#foot-sync')?.addEventListener('click', () => $('#sync-btn')?.click());
+$('#to-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+{ const y = $('#foot-year'); if (y) y.textContent = String(Math.max(2026, new Date().getFullYear())); }
 function animateFlap() {
   const el = $('#hero-flap'), word = 'OPS LAB';
   el.innerHTML = [...word].map(c => `<i${c === ' ' ? ' class="sp"' : ''}>${c === ' ' ? '' : c}</i>`).join('');
@@ -156,7 +166,7 @@ function route() {
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
   const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : '');
-  if (view === 'home') { renderHome(); document.title = 'Ops Lab'; }
+  if (view === 'home') { renderHome(); document.title = 'Ops Lab · Franex Labs'; }
   if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; }
   if (view === 'case' && key !== last) {
     const c = CASES.find(x => x.id === caseId);
