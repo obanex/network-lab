@@ -273,9 +273,9 @@ const def = (names, fn, help) => { for (const n of [].concat(names)) CMDS[n] = O
 
 def('help', c => c.m.helpText ? R(c.m.helpText) : R(`Commands you can use here:
 
-  Files      ls cd pwd cat less head tail grep wc sort uniq cut awk sed find
-             touch mkdir rm mv cp chmod chown chgrp stat file nano base64 sha256sum
-  System     whoami id sudo uptime date uname df du free ps top kill pkill
+  Files      ls cd pwd tree cat less head tail grep wc sort uniq cut awk sed find
+             touch mkdir rmdir rm mv cp chmod chown chgrp stat file nano base64 sha256sum
+  System     whoami id sudo echo env which uptime date uname df du free ps top kill pkill
              systemctl journalctl crontab lsof last who passwd usermod history
   Network    ip ss ping curl nslookup dig ufw nc netplan
   Services   nginx -t
@@ -425,7 +425,24 @@ def('sed', (c, args, stdin) => {
   }
   return R(out);
 }, "replace text: sed -i 's/old/new/' file");
-def('echo', (c, a) => R(a.join(' ') + '\n'), 'print text');
+const envOf = c => { const u = c.m.who(); return { USER: u, LOGNAME: u, HOME: c.m.users[u]?.home || '/', PWD: c.m.cwd, SHELL: '/bin/bash', HOSTNAME: c.m.hostname, PATH: '/usr/local/bin:/usr/bin:/bin', LANG: 'C.UTF-8', TERM: 'xterm-256color', ...(c.m.env || {}) }; };
+def('echo', (c, a) => { const env = envOf(c), nl = a[0] === '-n' ? (a.shift(), '') : '\n'; return R(a.join(' ').replace(/\$\{(\w+)\}|\$(\w+)/g, (x, b, v) => env[b || v] ?? '') + nl); }, 'print text ($HOME and other variables expand)');
+def(['env', 'printenv'], (c, a) => { const env = envOf(c); if (a[0]) return env[a[0]] != null ? R(env[a[0]] + '\n') : R('', '', 1); return R(join(Object.entries(env).map(([k, v]) => `${k}=${v}`))); }, 'show environment variables');
+const BUILTIN = ['cd', 'echo', 'history', 'exit', 'pwd', 'type', 'help'];
+def('which', (c, a) => { const hit = a.filter(n => CMDS[n] && !BUILTIN.includes(n) || n === 'echo' || n === 'pwd'); return R(join(hit.map(n => (/^(systemctl|journalctl)$/.test(n) ? '/usr/bin/' : /^(ip|ss|ufw|netplan|nginx|useradd|usermod)$/.test(n) ? '/usr/sbin/' : '/usr/bin/') + n)), '', hit.length === a.length ? 0 : 1); }, 'where a command lives');
+def('type', (c, a) => { const out = [], err = []; for (const n of a) { if (BUILTIN.includes(n)) out.push(`${n} is a shell builtin`); else if (CMDS[n]) out.push(`${n} is /usr/bin/${n}`); else err.push(`bash: type: ${n}: not found`); } return R(join(out), err.join('\n')); }, 'is it a program or a shell builtin?');
+def('tree', (c, args) => {
+  const { f, rest } = flagsOf(args); const start = rest[0] || '.', a = c.m.abs(start), n = c.m.node(a);
+  if (!n || n.type !== 'd') return R(`${start} [error opening dir]\n\n0 directories, 0 files\n`);
+  const out = [start]; let dirs = 0, files = 0;
+  const walk = (p, pre) => {
+    if (!c.m.can(c.user, p, 4)) return;
+    const kids = c.m.children(p).filter(k => f.has('a') || !basename(k).startsWith('.'));
+    kids.forEach((k, i) => { const last = i === kids.length - 1, d = c.m.node(k).type === 'd'; out.push(`${pre}${last ? '└── ' : '├── '}${basename(k)}`); if (d) { dirs++; walk(k, pre + (last ? '    ' : '│   ')); } else files++; });
+  };
+  walk(a, '');
+  return R(join([...out, '', `${dirs} director${dirs === 1 ? 'y' : 'ies'}, ${files} file${files === 1 ? '' : 's'}`]));
+}, 'draw a folder and everything under it');
 def('touch', (c, args) => { for (const p of args) { const a = c.m.abs(p); if (c.m.node(a)) continue; if (!c.m.node(dirname(a))) return R('', `touch: cannot touch '${p}': No such file or directory`); if (!canWriteAt(c, a)) return R('', `touch: cannot touch '${p}': Permission denied`); c.m.write(a, '', { owner: c.user, group: c.m.groupsOf(c.user)[0] }); } return R(); }, 'create an empty file');
 def('truncate', (c, args) => {
   let size = null; const files = [];
@@ -440,7 +457,18 @@ def('truncate', (c, args) => {
   return R();
 }, 'resize a file in place: truncate -s 0 FILE');
 def(':', () => R(), 'do nothing (used as ": > file" to empty a file)');
-def('mkdir', (c, args) => { const { f, rest } = flagsOf(args); for (const p of rest) { const a = c.m.abs(p); if (c.m.node(a)) { if (!f.has('p')) return R('', `mkdir: cannot create directory '${p}': File exists`); continue; } if (!c.m.node(dirname(a)) && !f.has('p')) return R('', `mkdir: cannot create directory '${p}': No such file or directory`); let d = dirname(a); while (!c.m.node(d)) d = dirname(d); if (!c.m.can(c.user, d, 2)) return R('', `mkdir: cannot create directory '${p}': Permission denied`); c.m.mkdir(a, { owner: c.user, group: c.m.groupsOf(c.user)[0] }); } return R(); }, 'make directories (-p)');
+def('rmdir', (c, args) => {
+  for (const p of args.filter(x => !x.startsWith('-'))) {
+    const a = c.m.abs(p), n = c.m.node(a);
+    if (!n) return R('', `rmdir: failed to remove '${p}': No such file or directory`);
+    if (n.type !== 'd') return R('', `rmdir: failed to remove '${p}': Not a directory`);
+    if (c.m.children(a).length) return R('', `rmdir: failed to remove '${p}': Directory not empty`);
+    if (!c.m.can(c.user, dirname(a), 2)) return R('', `rmdir: failed to remove '${p}': Permission denied`);
+    c.m.remove(a);
+  }
+  return R();
+}, 'remove an empty directory');
+def('mkdir', (c, args) => { const { f, rest } = flagsOf(args); for (const p of rest) { const a = c.m.abs(p); if (c.m.node(a)) { if (!f.has('p')) return R('', `mkdir: cannot create directory '${p}': File exists`); continue; } if (!c.m.node(dirname(a)) && !f.has('p')) return R('', `mkdir: cannot create directory '${p}': No such file or directory`); let d = dirname(a); while (!c.m.node(d)) d = dirname(d); if (!c.m.can(c.user, d, 2)) return R('', `mkdir: cannot create directory '${p}': Permission denied`); const own = { owner: c.user, group: c.m.groupsOf(c.user)[0] }, miss = []; for (let x = a; !c.m.node(x); x = dirname(x)) miss.unshift(x); miss.forEach(x => c.m.mkdir(x, { ...own })); } return R(); }, 'make directories (-p)');
 def('rm', (c, args) => {
   const { f, rest } = flagsOf(args); const err = [];
   for (const p of rest) {
@@ -548,12 +576,13 @@ def('du', (c, args) => {
   let h = false, s = false, depth = null; const paths = [];
   for (const a of args) { if (a === '--max-depth=1' || a === '-d1') depth = 1; else if (/^-[a-z]+$/.test(a)) { if (a.includes('h')) h = true; if (a.includes('s')) s = true; if (a.includes('d')) depth = 1; } else if (/^\d+$/.test(a) && depth === 1) continue; else paths.push(a); }
   const out = [], err = [];
-  const fmt = n => h ? human(n, false) : Math.ceil(n / K);
+  // du counts disk blocks, so even a tiny file or folder takes at least 4K.
+  const fmt = n => h ? (n < 4 * K ? '4.0K' : human(n, false)) : Math.max(4, Math.ceil(n / K));
   for (const p of paths.length ? paths : ['.']) {
     const a = c.m.abs(p), n = c.m.node(a);
     if (!n) { err.push(`du: cannot access '${p}': No such file or directory`); continue; }
     if (!c.m.can(c.user, a, 4) && n.type === 'd') { err.push(`du: cannot read directory '${p}': Permission denied`); }
-    if (depth === 1 && n.type === 'd') for (const k of c.m.children(a)) out.push(`${fmt(c.m.size(k))}\t${p === '.' ? './' + basename(k) : (p.endsWith('/') ? p : p + '/') + basename(k)}`);
+    if (depth === 1 && n.type === 'd') for (const k of c.m.children(a).filter(k => c.m.node(k).type === 'd')) out.push(`${fmt(c.m.size(k))}\t${p === '.' ? './' + basename(k) : (p.endsWith('/') ? p : p + '/') + basename(k)}`);
     if (s || depth === 1 || n.type === 'f') out.push(`${fmt(c.m.size(a))}\t${p}`);
     else { for (const k of c.m.children(a)) if (c.m.node(k).type === 'd') out.push(`${fmt(c.m.size(k))}\t${k}`); out.push(`${fmt(c.m.size(a))}\t${p}`); }
   }
@@ -900,7 +929,8 @@ function runLine(m, line, extra = {}) {
       if ((name === 'exit' || name === 'logout') && !m.cmds?.[name]) { if (m.root) { m.root = false; m.cwd = m.users.admin.home; stdin = ''; continue; } stdin = 'logout\n(this is a lab: the session stays open)\n'; continue; }
       if (name === 'clear' || (m.ps && /^(cls|clear-host)$/i.test(name))) { extra.clear?.(); stdin = ''; continue; }
       if (name === 'objectives' || name === 'hint' || name === 'submit' || name === 'reset') { stdin = (extra.lab?.(name, words.slice(1)) || ''); continue; }
-      const fn = m.cmds?.[name] || m.cmds?.[name.toLowerCase()] || CMDS[name];
+      let fn = m.cmds?.[name] || m.cmds?.[name.toLowerCase()] || CMDS[name];
+      if (!fn && name.includes('/')) fn = c => runScript(c, name, extra);
       if (!fn) { err += `bash: ${name}: command not found\n`; last = 127; stdin = ''; break; }
       let r;
       try { r = fn({ m, user }, words.slice(1), stdin); } catch (e) { console.error(e); r = R('', `${name}: something went wrong in the lab simulator (${e.message})`); }
@@ -921,6 +951,20 @@ function runLine(m, line, extra = {}) {
   }
   m.tick();
   return { out, err };
+}
+
+// A path as a command (./hello.sh, /usr/local/bin/x) runs a script: it must exist, be executable
+// and be readable by you; each line then runs like a typed command.
+function runScript(c, name, extra) {
+  const a = c.m.abs(name), n = c.m.node(a);
+  if (!n) return R('', `bash: ${name}: No such file or directory`, 127);
+  if (n.type === 'd') return R('', `bash: ${name}: Is a directory`, 126);
+  if (!c.m.can(c.user, a, 1) || !c.m.can(c.user, a, 4)) return R('', `bash: ${name}: Permission denied`, 126);
+  if ((c.depth || 0) > 3) return R('', `bash: ${name}: too many nested scripts`, 1);
+  const h = c.m.history.length; let out = '', err = '';
+  for (const l of lines(n.content)) { const t = l.trim(); if (!t || t.startsWith('#')) continue; const r = runLine(c.m, t, extra); out += r.out; err += r.err; }
+  c.m.history.length = h;
+  return R(out, err.replace(/\n$/, ''), err ? 1 : 0);
 }
 
 // ── Terminal UI ─────────────────────────────────────────────────────────────

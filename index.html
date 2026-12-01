@@ -34,7 +34,7 @@
   --radius: 10px;
   --c-eth: #2160c4; --c-fiber: #b97400; --c-power: #c03a2f; --c-mgmt: #7344bd; --c-wireless: #08867b; --c-control: #b2307a; --c-status: #21844a; --c-passive: #687275;
   --ch-dark: #2a3236; --ch-dark-e: #192023; --ch-steel: #56626a; --ch-steel-e: #3b454b; --ch-white: #f3f4f1; --ch-white-e: #bfc6c3; --ear: #8b959a; --ear-e: #697378; --plastic: #f8f9f6; --plastic-e: #e2e6e2; --plastic-back: #e8ebe7; --well: #ccd3cf;
-  --net: #2463d6; --sys: #b35f00; --sec: #c92f47; --it: #0b8073; --ok: #17773f; --bad: #b3352a; --warn: #9a5f00; --violet: #6843b4;
+  --lnx: #6a3fc4; --net: #2463d6; --sys: #b35f00; --sec: #c92f47; --it: #0b8073; --ok: #17773f; --bad: #b3352a; --warn: #9a5f00; --violet: #6843b4;
   --panel: #ffffff; --acc: var(--brand); --acc-ink: #ffffff; --band-ink: #ffffff;
   --ok-soft: #dcf1e3; --bad-soft: #f9e0e3; --warn-soft: #f6ead0;
   --shadow: 0 1px 2px #1a24330f, 0 10px 30px -18px #1a243340;
@@ -58,7 +58,7 @@
   --bg: #fbebe2; --bg-2: #f7dfd2; --panel-2: #fdf2ec; --panel-3: #f6e1d5; --line: #ecd0c1; --line-2: #dbae98; --ink: #2d1a14; --ink-2: #5b3f35; --ink-3: #85665b;
   --brand: #d2542f; --mat: #fdf5f0; --mat-line: #f3dfd3; --cable: #2463d6; --accent-soft: #fbe3d8; --rule-soft: #f5e3da;
 }
-[data-track="net"] { --acc: var(--net); } [data-track="sys"] { --acc: var(--sys); } [data-track="sec"] { --acc: var(--sec); } [data-track="it"] { --acc: var(--it); }
+[data-track="net"] { --acc: var(--net); } [data-track="sys"] { --acc: var(--sys); } [data-track="sec"] { --acc: var(--sec); } [data-track="it"] { --acc: var(--it); } [data-track="lnx"] { --acc: var(--lnx); }
 .c-eth { --cc: var(--c-eth); } .c-fiber { --cc: var(--c-fiber); } .c-power { --cc: var(--c-power); } .c-mgmt { --cc: var(--c-mgmt); }
 .c-wireless { --cc: var(--c-wireless); } .c-control { --cc: var(--c-control); } .c-status { --cc: var(--c-status); } .c-passive { --cc: var(--c-passive); }
 
@@ -551,7 +551,7 @@ table.cmp { width: 100%; min-width: 860px; border-collapse: collapse; font-size:
 /* Footer: a deep panel tinted by the current palette, with the four track colours along its top edge. */
 .site-foot { --fbg: color-mix(in oklab, var(--brand) 26%, #0a1020); --fink: #eef2fa; --fink-2: #b9c3d6; --fink-3: #8e9ab2; --fline: #ffffff1f;
   margin-top: 56px; background: var(--fbg); color: var(--fink); font-size: 14px; position: relative; }
-.foot-strip { display: grid; grid-template-columns: repeat(4, 1fr); height: 5px; }
+.foot-strip { display: grid; grid-template-columns: repeat(5, 1fr); height: 5px; }
 .foot-strip i { display: block; } .foot-strip i:nth-child(1) { background: var(--it); } .foot-strip i:nth-child(2) { background: var(--sys); } .foot-strip i:nth-child(3) { background: var(--net); } .foot-strip i:nth-child(4) { background: var(--sec); }
 .foot-main { display: grid; gap: 36px 40px; padding-block: 48px 40px; grid-template-columns: 1fr; }
 @media (min-width: 640px) { .foot-main { grid-template-columns: 1fr 1fr; } }
@@ -737,6 +737,92 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .t-x { position: absolute; top: 6px; right: 8px; border: 0; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink-3); padding: 2px 4px; }
 .t-ps1.ps { color: #9ec9ff; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .blink, .breathe, .hl .hint, .bp.pending rect { animation: none; } .wire { transition: none; } }
+
+/* ── Learn Linux ───────────────────────── */
+.foot-strip i:nth-child(5) { background: var(--lnx); }
+.ach-b[data-c="lnx"] { --c: var(--lnx); }
+/* Five tabs need short labels sooner than four did. */
+@media (max-width: 1180px) { .tabs-top a span.long { display: none; } .tabs-top a { padding: 8px 9px; } }
+@media (max-width: 900px) { .tabs-top a i { display: none; } }
+.tabs-top a.lx-nav { margin-left: 6px; position: relative; }
+@media (max-width: 420px) { .tabs-top { gap: 0; } .tabs-top a { padding: 8px 6px; font-size: 13.5px; } .tabs-top a.lx-nav { margin-left: 4px; } .tabs-top a.lx-nav::before { left: -3px; } }
+.tabs-top a.lx-nav::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 1px; background: #ffffff40; }
+.lx-head .thead-row h1 { letter-spacing: .01em; }
+.lx-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding-block: 26px 30px; }
+.lx-prog { display: grid; gap: 8px; min-width: min(100%, 360px); flex: 1; max-width: 520px; }
+.lx-prog p { font: 500 13px var(--f-mono); color: #ffffffd0; } .lx-prog p b { color: #ffffff; font-weight: 600; }
+.lx-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.lx-bar > span { height: 8px; border-radius: 99px; background: #ffffff33; overflow: hidden; }
+.lx-bar i { display: block; height: 100%; background: #ffffff; border-radius: inherit; }
+.lx-go { display: flex; flex-wrap: wrap; gap: 10px; }
+.lx-go .btn { --acc: #ffffff; --acc-ink: var(--lnx); }
+.lx-go .btn.ghost { color: #ffffff; border-color: #ffffff80; background: transparent; }
+.lx-go .btn.ghost:hover { background: #ffffff1f; }
+.lx-body { padding-block: 30px 64px; display: grid; gap: 44px; }
+.lx-mods { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: none; }
+.lx-mod { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.lx-mod header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 18px 18px 14px; border-bottom: 1px solid var(--line); }
+.lx-mn { font: 900 34px/0.9 var(--f-display); color: var(--lnx); }
+.lx-mod h2 { font: 800 21px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
+.lx-mod header p { margin-top: 4px; font-size: 14px; color: var(--ink-3); }
+.lx-mc { font: 500 12px var(--f-mono); color: var(--ink-3); padding-top: 4px; }
+.lx-mod.full .lx-mc { color: var(--ok); }
+.lx-ls { list-style: none; margin: 0; padding: 6px; display: grid; gap: 2px; }
+.lx-ls a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto minmax(22px, auto); align-items: center; gap: 8px; padding: 9px 10px; border-radius: 9px; text-decoration: none; color: var(--ink); font-size: 15px; }
+.lx-ls a:hover { background: var(--panel-2); }
+.lx-ls .no { font: 500 12px var(--f-mono); color: var(--ink-3); }
+.lx-ls b { font-weight: 600; min-width: 0; }
+.lx-ls .min { font: 500 11.5px var(--f-mono); color: var(--ink-3); white-space: nowrap; }
+.lx-ls .st { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-2); font: 600 0px var(--f-mono); }
+.lx-ls a.ok .st { background: var(--ok); border-color: var(--ok); color: #ffffff; } .lx-ls .st svg { width: 14px; height: 14px; }
+.lx-ls a.ok b { color: var(--ink-2); font-weight: 500; }
+.lx-ls a.next { background: color-mix(in srgb, var(--lnx) 9%, transparent); }
+.lx-ls a.next .st { width: auto; height: auto; border: 0; border-radius: 6px; padding: 3px 7px; background: var(--lnx); color: #ffffff; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.lx-cheat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.lx-cheat .g-cmds, .lx-keys { margin-top: 0; }
+.lx-cheat .g-cmds table, .lx-keys table { min-width: 0; }
+.lx-cheat .g-cmds td, .lx-keys td { padding: 7px 14px; }
+.lx-cheat .g-cmds td:first-child, .lx-keys td:first-child { white-space: normal; overflow-wrap: anywhere; width: 52%; }
+.lx-after { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px 40px; padding: 26px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--sys); }
+.lx-after h2 { font: 900 clamp(28px, 3vw, 40px)/.95 var(--f-display); text-transform: uppercase; margin-top: 6px; }
+.lx-after p:not(.kick) { margin-top: 10px; max-width: 60ch; color: var(--ink-2); }
+.lx-after-go { display: flex; flex-wrap: wrap; gap: 10px; } .lx-after-go .btn:not(.ghost) { --acc: var(--sys); }
+@media (max-width: 1100px) { .lx-mods { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 680px) { .lx-mods { grid-template-columns: 1fr; } .lx-sum { padding-block: 20px 24px; } }
+
+/* Lesson screen */
+.lx-lesson .ticket > * { flex-shrink: 0; }
+.lx-jump { display: none; align-self: flex-start; --acc: var(--lnx); }
+@media (max-width: 960px) { .lx-jump { display: inline-flex; } .lx-lesson .console { scroll-margin-top: 70px; } }
+.lx-lesson .tk-body p code, .lx-tasks code, .lx-recap code { background: var(--panel-3); }
+.lx-badge { padding: 2px 8px; border-radius: 99px; background: var(--ok-soft); color: var(--ok); }
+.lx-keys tr { display: grid; gap: 2px; padding: 8px 14px; border-bottom: 1px solid #ffffff0d; } .lx-keys tr:last-child { border-bottom: 0; }
+.lx-keys td, .lx-keys td:first-child { padding: 0; border: 0; width: auto; }
+.lx-keys td:last-child { font-size: 13.5px; }
+.lx-tasks li.q em { color: var(--lnx); }
+.lx-show, .lx-type { margin-left: 8px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink-2); font: 500 12px var(--f-body); cursor: pointer; vertical-align: 1px; }
+.lx-show:hover, .lx-type:hover { border-color: var(--lnx); color: var(--lnx); }
+.lx-ans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.lx-ans code { font-size: 13px; padding: 3px 8px; background: var(--term-bg); color: var(--term-ok); }
+.lx-ans .lx-type { margin-left: 0; }
+.lx-recap { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.lx-pn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lx-pn a { display: grid; gap: 2px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.lx-pn a small { font: 500 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.lx-pn a.nx { text-align: right; grid-column: 2; }
+.lx-pn a:hover { border-color: var(--lnx); }
+
+/* Home banner */
+.lx-promo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 30px; padding: 20px 24px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--lnx); text-decoration: none; color: var(--ink); }
+.lx-promo:hover { border-color: var(--lnx); }
+.lx-pt { display: flex; align-items: center; gap: 18px; min-width: 0; flex: 1 1 420px; }
+.lx-pt .flap { font-size: 26px; flex: none; }
+.lx-promo h2 { font: 800 22px/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .03em; }
+.lx-promo p { margin-top: 4px; color: var(--ink-2); font-size: 15px; }
+.lx-pm { display: flex; align-items: center; gap: 16px; flex: 0 1 340px; }
+.lx-pm .lx-bar { flex: 1; min-width: 120px; } .lx-pm .lx-bar > span { background: var(--panel-3); } .lx-pm .lx-bar i { background: var(--lnx); }
+.lx-pm .btn { --acc: var(--lnx); --acc-ink: #ffffff; flex: none; }
+@media (max-width: 560px) { .lx-pt { flex-direction: column; align-items: flex-start; gap: 12px; } .lx-pm { flex-basis: 100%; } }
 </style>
 
 <header class="bar">
@@ -747,6 +833,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
       <a href="#sysadmin" data-track="sys" data-nav="sys"><i></i><span>Sys<span class="long">admin</span></span></a>
       <a href="#network" data-track="net" data-nav="net"><i></i><span>Net<span class="long">work</span></span></a>
       <a href="#security" data-track="sec" data-nav="sec"><i></i><span>Sec<span class="long">urity</span></span></a>
+      <a href="#linux" data-track="lnx" data-nav="lnx" class="lx-nav"><i></i><span><span class="long">Learn </span>Linux</span></a>
     </nav>
     <button type="button" class="sync-btn" id="sync-btn" aria-haspopup="dialog" aria-label="Progress and sync"><i class="dot" aria-hidden="true"></i><span class="n">0</span><span class="long">solved</span></button>
     <div class="theme-wrap"><button type="button" class="theme-btn" id="theme" aria-haspopup="menu" aria-expanded="false" aria-controls="palettes" title="Theme"><i class="sw sw-cur" aria-hidden="true"></i><span class="long">Theme</span></button><div class="palettes" id="palettes" role="menu" aria-label="Theme" hidden></div></div>
@@ -773,6 +860,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
         </div>
       </div>
 
+      <div id="lx-promo"></div>
       <div class="tracks" id="track-cards"></div>
 
       <section class="ach" id="achievements" aria-labelledby="ach-h">
@@ -904,12 +992,15 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 
   <!-- CASE -->
   <section class="view" id="v-case" hidden><div class="wrap" id="case-root"></div></section>
+
+  <!-- LEARN LINUX -->
+  <section class="view" id="v-linux" hidden><div id="linux-root"></div></section>
 </main>
 
 <div class="toast" id="toast" role="status" hidden></div>
 
 <footer class="site-foot">
-  <div class="foot-strip" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="foot-strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   <div class="wrap foot-main">
     <div class="foot-brand">
       <a class="logo" href="#home" aria-label="Ops Knight home"><span class="flap" aria-hidden="true"><i>O</i><i>P</i><i>S</i></span><span>Knight</span></a>
@@ -918,6 +1009,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
     </div>
     <nav class="foot-col" aria-label="Tracks"><h2>Tracks</h2><ul id="foot-tracks"></ul></nav>
     <nav class="foot-col" aria-label="Learn"><h2>Learn</h2><ul>
+      <li><a href="#linux"><span class="t">Learn Linux from zero</span></a></li>
       <li><a href="#network-guide"><span class="t">Field guides</span></a></li>
       <li><a href="#network-hardware"><span class="t">Hardware, panel by panel</span></a></li>
       <li><a href="#network-workbench"><span class="t">Workbenches</span></a></li>
@@ -947,6 +1039,8 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 <script src="bench.js"></script>
 <script src="workbench2.js"></script>
 <script src="drills.js"></script>
+<script src="linux-lessons.js"></script>
+<script src="linux.js"></script>
 <script src="shell.js"></script>
 <script src="sync.js"></script>
 <script src="achieve.js"></script>

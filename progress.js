@@ -1,6 +1,6 @@
 // Ops Knight progress: the set of solved case ids, kept in browser storage (with an in-memory copy for
 // browsers that block storage) and merged with whatever arrives from sync. Everything else reads it here.
-// Also: best scores per case, unlocked achievements, and which guides and devices you have opened.
+// Also: best scores per case, unlocked achievements, finished Linux lessons, and which guides and devices you have opened.
 (() => {
 const load = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch (e) { return undefined; } };
 const save = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* storage blocked: memory only */ } };
@@ -19,7 +19,7 @@ window.OpsProgress = (() => {
     merge(ids, source = 'sync') { const s = new Set(this.get()); const before = s.size; for (const id of ids || []) if (typeof id === 'string') s.add(id); if (s.size === before) return 0; write([...s]); emit('ops-progress', source); return s.size - before; },
     // Starting over clears scores, achievements and saved cases too.
     clear() {
-      write([]); OpsScores.clear(); OpsAch.clear();
+      write([]); OpsScores.clear(); OpsAch.clear(); OpsLinux.clear();
       try { Object.keys(localStorage).filter(k => k.startsWith('ops-run:')).forEach(drop); } catch (e) { /* ignore */ }
       emit('ops-progress', 'reset');
     },
@@ -69,5 +69,7 @@ const idSet = key => {
   };
 };
 window.OpsAch = idSet('ops-ach');
+// Linux lessons finished.
+window.OpsLinux = idSet('ops-linux');
 window.OpsSeen = { guides: idSet('ops-seen-guides'), devices: idSet('ops-seen-devices') };
 })();

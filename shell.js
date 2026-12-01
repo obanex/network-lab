@@ -1,4 +1,4 @@
-// Ops Knight shell: hash routing between the home board, the four track pages and the case view,
+// Ops Knight shell: hash routing between the home board, the four track pages, the case view and the Linux course,
 // plus the level locks and the theme picker.
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
@@ -55,10 +55,11 @@ function renderHome() {
   $('#board-count').textContent = `${CASES.length} incidents · ${done.size} solved`;
   $('#hero-progress').innerHTML = progressHTML();
   const guides = Object.values(OpsGuides).reduce((n, g) => n + g.length, 0);
-  $('#hero-stats').innerHTML = `<span><b>${CASES.length}</b> cases in ${LEVELS.length} levels</span><span><b>${guides}</b> field guides</span><span><b>${DEVICES.length}</b> devices</span><span><b>4</b> workbenches</span>`;
+  $('#hero-stats').innerHTML = `<span><b>${CASES.length}</b> cases in ${LEVELS.length} levels</span><span><b>${OpsLinuxCourse.LESSONS.length}</b> Linux lessons</span><span><b>${guides}</b> field guides</span><span><b>${DEVICES.length}</b> devices</span><span><b>4</b> workbenches</span>`;
   const next = LEVELS.flatMap(l => l.ids).find(id => !done.has(id) && OpsCases.isUnlocked(id)) || LEVELS[0].ids[0];
   $('#hero-start').href = '#case-' + next;
   $('#hero-start').textContent = done.size ? 'Take the next ticket' : 'Take the first ticket';
+  OpsLinuxCourse.promo($('#lx-promo'));
   $('#track-cards').innerHTML = ['it', 'sys', 'net', 'sec'].map(t => {
     const cs = CASES.filter(c => c.track === t), n = cs.filter(c => done.has(c.id)).length;
     return `<a class="track-card" data-track="${t}" href="#${SLUG[t]}">
@@ -71,10 +72,11 @@ function renderHome() {
 const FOOT_TRACKS = [['it', 'support', 'IT Support'], ['sys', 'sysadmin', 'Sysadmin'], ['net', 'network', 'Network'], ['sec', 'security', 'Security']];
 const footer = () => {
   const done = solved(), per = FOOT_TRACKS.map(([t, slug, name]) => { const all = CASES.filter(c => c.track === t); return { t, slug, name, n: all.filter(c => done.has(c.id)).length, of: all.length }; });
-  $('#foot-tracks').innerHTML = per.map(p => `<li><a href="#${p.slug}" data-track="${p.t}"><i class="dot" aria-hidden="true"></i><span class="t">${p.name}</span><span class="n">${p.n}/${p.of}</span></a></li>`).join('');
+  const lx = OpsLinuxCourse.count(), lxOf = OpsLinuxCourse.LESSONS.length;
+  $('#foot-tracks').innerHTML = per.map(p => `<li><a href="#${p.slug}" data-track="${p.t}"><i class="dot" aria-hidden="true"></i><span class="t">${p.name}</span><span class="n">${p.n}/${p.of}</span></a></li>`).join('') + `<li><a href="#linux" data-track="lnx"><i class="dot" aria-hidden="true"></i><span class="t">Learn Linux</span><span class="n">${lx}/${lxOf}</span></a></li>`;
   const open = OpsCases.unlockedLevels();
   $('#foot-progress').innerHTML = `<p class="big">${done.size}<small>of ${CASES.length} cases solved</small></p><p class="lv">Level ${open} of ${LEVELS.length} · ${esc(LEVELS[open - 1].name)}</p><p class="lv"><span class="stars">★</span> ${OpsScores.totalStars()} of ${CASES.length * 3} stars · ${OpsAch.get().size} of ${window.OpsAchievements?.list.length || 18} achievements</p>
-    <div class="foot-bars">${per.map(p => `<div data-track="${p.t}"><span>${p.name.replace(' Support', '')}</span><span class="track"><i style="width:${p.of ? p.n / p.of * 100 : 0}%"></i></span><b>${p.n}/${p.of}</b></div>`).join('')}</div>`;
+    <div class="foot-bars">${per.map(p => `<div data-track="${p.t}"><span>${p.name.replace(' Support', '')}</span><span class="track"><i style="width:${p.of ? p.n / p.of * 100 : 0}%"></i></span><b>${p.n}/${p.of}</b></div>`).join('')}<div data-track="lnx"><span>Linux</span><span class="track"><i style="width:${lx / lxOf * 100}%"></i></span><b>${lx}/${lxOf}</b></div></div>`;
 };
 $('#foot-sync')?.addEventListener('click', () => $('#sync-btn')?.click());
 $('#to-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -155,8 +157,9 @@ function renderLocked(id) {
 let last = null;
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  let view = 'home', t = null, tab = 'cases', topic = null, caseId = null;
-  if (h.startsWith('case-')) { caseId = h.slice(5); view = CASES.some(c => c.id === caseId) ? 'case' : 'home'; t = CASES.find(c => c.id === caseId)?.track; }
+  let view = 'home', t = null, tab = 'cases', topic = null, caseId = null, lesson = null;
+  if (h === 'linux' || h.startsWith('linux-')) { view = 'linux'; t = 'lnx'; lesson = h.slice(6) || null; }
+  else if (h.startsWith('case-')) { caseId = h.slice(5); view = CASES.some(c => c.id === caseId) ? 'case' : 'home'; t = CASES.find(c => c.id === caseId)?.track; }
   else if (h.startsWith('hw-')) { view = 'track'; t = DEVICES.find(d => d.id === h.slice(3))?.track || 'net'; tab = 'hardware'; window.NetLab?.setDevice(h.slice(3)); }
   else {
     const [slug, sub, ...rest] = h.split('-');
@@ -165,10 +168,13 @@ function route() {
   $$('.view').forEach(v => { v.hidden = v.id !== 'v-' + view; });
   if (t) document.body.dataset.track = t; else document.body.removeAttribute('data-track');
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  // On narrow screens the tab row scrolls sideways: keep the current tab in view.
+  { const cur = $('.tabs-top [aria-current="page"]'), nav = $('.tabs-top'); if (cur && nav.scrollWidth > nav.clientWidth) { const a = cur.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; else if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; } }
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
-  const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : '');
+  const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : view === 'linux' ? lesson : '');
   if (view === 'home') { renderHome(); document.title = 'Ops Knight · Franex Labs'; }
   if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Knight`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
+  if (view === 'linux' && key !== last) document.title = `${OpsLinuxCourse.render($('#linux-root'), lesson)} · Ops Knight`;
   if (view === 'case' && key !== last) {
     const c = CASES.find(x => x.id === caseId);
     if (locked) renderLocked(caseId); else OpsCases.open(caseId, $('#case-root'));
@@ -191,6 +197,12 @@ window.addEventListener('ops-progress', e => {
   else if (!$('#v-case').hidden && $('.locked-case')) { last = null; route(); }
 });
 window.addEventListener('ops-ach', footer);
+// A finished lesson (here or synced from another device) updates the footer, the home banner and the course page.
+window.addEventListener('ops-linux', e => {
+  footer();
+  if (!$('#v-home').hidden) OpsLinuxCourse.promo($('#lx-promo'));
+  if (!$('#v-linux').hidden && !$('#linux-root .lx-lesson')) OpsLinuxCourse.render($('#linux-root'));
+});
 window.addEventListener('ops-scores', () => { footer(); if (!$('#v-home').hidden) renderHome(); });
 window.addEventListener('ops-solved', () => {
   footer();
@@ -211,7 +223,7 @@ function nextToast() {
   el.querySelector('a').addEventListener('click', e => { toastQ.length = 0; el.hidden = true; t.onLink?.(e); });
   nextToast.t = setTimeout(nextToast, t.ms || 12000);
 }
-window.OpsShell = { toast, esc, flap };
+window.OpsShell = { toast, esc, flap, footer };
 
 // ── Theme picker (per viewer) ───────────────────────────────────────────────
 const PALETTES = [

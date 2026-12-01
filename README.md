@@ -9,6 +9,12 @@ Everything runs in the browser: no backend, no build step, no dependencies.
 
 ## What's inside
 
+**Learn Linux.** A command-line course for complete beginners: 24 short lessons in six modules (first
+steps, files and folders, text and pipes, users and permissions, processes and services, around the
+system). Each lesson explains one idea, lists the commands, and gives you tasks in a real terminal that
+tick themselves as you work. Stuck? *Show me* reveals the command and *Type it* fills it in. A cheat sheet
+collects every command on one page, and the course ends by pointing you at the Sysadmin cases.
+
 **Cases.** Forty incidents, each a simulated machine with something wrong. You get a ticket and a
 terminal; the checklist is evaluated against the machine's live state after every command, so a fix
 only counts if it actually works. There are **40 cases, ten per track**, in **eight levels of five**: every five you solve, in any
@@ -40,15 +46,15 @@ lesson, and every track has a find-the-part quiz.
 tab, and the machine is rebuilt exactly as you left it (commands, edited files, hints). Reset starts over.
 
 **Stars and achievements.** Each solve is scored by hints used: none earns three stars, one or two earns
-two. Your best result per case is kept, with time and commands. Eighteen achievements reward milestones
-such as a no-hint P1, finishing a track, or beating a case's time estimate.
+two. Your best result per case is kept, with time and commands. Twenty achievements reward milestones
+such as a no-hint P1, finishing a track, beating a case's time estimate, or finishing the Linux course.
 
 **Works on phones.** On touch screens the terminal gets a key row with Tab, arrows and the symbols phone
 keyboards hide (`| / - ~ * > $`), plus Ctrl+C.
 
 **Progress across devices.** In the Claude artifact, progress is saved to your Claude account
 automatically. Anywhere, the Progress button gives a short code (like `OPS-A000-07Y`) and a sync link;
-enter the code or open the link on another device and the solved cases merge.
+enter the code or open the link on another device and the solved cases merge. (Codes carry solved cases only; finished Linux lessons sync through the Claude account.)
 
 **Themes.** A light, colourful design: white cards on a tinted page, with a header band in each track's colour. Four palettes in the Theme menu: Sky, Mint, Lilac and Peach.
 
@@ -57,8 +63,8 @@ enter the code or open the link on another device and the solved cases merge.
 `term.js` implements a small Linux host: a virtual filesystem with owners and modes, users and groups,
 `sudo`, processes, systemd-style services and journals, cron, ufw (first match wins, like the real one),
 routing, DNS and an nginx config checker. The shell supports pipes, redirects, `&&`, `;`, globbing, tab
-completion and history, and around 70 commands including `grep`, `awk`, `sort | uniq -c`, `df`, `du`,
-`lsof +L1`, `systemctl`, `journalctl`, `ss`, `ip`, `curl`, `ufw`, `crontab`, `rsync` and an in-page `nano`.
+completion, history, `$HOME`-style variables, executable scripts (`./hello.sh`), and around 80 commands including `grep`, `awk`, `sort | uniq -c`, `df`, `du`,
+`lsof +L1`, `tree`, `systemctl`, `journalctl`, `ss`, `ip`, `curl`, `ufw`, `crontab`, `rsync` and an in-page `nano`.
 
 IT Support cases run in a helpdesk console instead (`itdesk.js`): PowerShell-style cmdlets such as
 `Get-ADUser`, `Unlock-ADAccount`, `Get-PrintJob`, `Add-ADGroupMember`, `Get-MailboxStatistics` and
@@ -78,7 +84,9 @@ Then open <http://localhost:8000>.
 | --- | --- |
 | `index.html` | Layout and styles (four light palettes) |
 | `shell.js` | Routing, home board, track pages, field-guide reader |
-| `progress.js`, `sync.js` | Solved cases, best scores and achievements; progress codes, sync links and Claude account sync |
+| `linux-lessons.js` | The Linux course: modules, lessons, task checks and the cheat sheet |
+| `linux.js` | The course page, the lesson screen and the home-page banner |
+| `progress.js`, `sync.js` | Solved cases, best scores, achievements and finished lessons; progress codes, sync links and Claude account sync |
 | `achieve.js` | Achievement rules, unlock toasts and the achievements grid |
 | `term.js` | The simulated host, shell and terminal UI |
 | `cases.js` | First case batch, the case view and shared case helpers |
@@ -91,6 +99,8 @@ Then open <http://localhost:8000>.
 | `bench.js` | Network workbench: topology editor and IPv4/Ethernet simulation |
 | `workbench2.js` | Triage desk, Linux sandbox and firewall lab |
 | `drills.js` | Connector, chmod and phishing drills |
+
+To add a Linux lesson, add an entry to `LESSONS` in `linux-lessons.js`: an optional `setup(m)`, the `intro`, `keys` and `recap`, and `tasks` that each have a `check(s)` (it sees the machine, the line just run and its output) or `answers` for a question.
 
 To add a case, push an entry onto `OpsCases.CASES` and add its id to a level in `cases3.js`: a `setup(m)` that builds the machine, a list of
 `objectives` with `check(m)` functions, optional `questions`, `hints` and a `learned` debrief.
