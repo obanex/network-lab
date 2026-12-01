@@ -326,7 +326,8 @@ function renderViewer() {
   S.parts = out.parts;
   const b = out.bounds, pad = Math.max(b.w, b.h) * 0.05 + 6;
   S.bounds = { x: b.x - pad, y: b.y - pad - 6, w: b.w + pad * 2, h: b.h + pad * 2 + 6 };
-  const W = stage.parentElement.getBoundingClientRect().width;
+  // A hidden tab or a thumbnail capture can report zero width; fall back so the viewBox stays finite.
+  const W = stage.parentElement.getBoundingClientRect().width || 960;
   const H = Math.round(Math.min(460, Math.max(window.innerWidth < 640 ? 190 : 250, W * S.bounds.h / S.bounds.w)));
   stage.style.height = H + 'px';
   S.fit = aspectBox(S.bounds, W / H);
