@@ -1,4 +1,4 @@
-// Ops Lab field guides, second batch: the IT Support track and the topics behind the newer cases.
+// Ops Knight field guides, second batch: the IT Support track and the topics behind the newer cases.
 (() => {
 const G = window.OpsGuides;
 G.it = [

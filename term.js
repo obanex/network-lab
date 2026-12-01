@@ -1,4 +1,4 @@
-// Ops Lab terminal: a small simulated Linux host (files, users, processes, services, firewall,
+// Ops Knight terminal: a small simulated Linux host (files, users, processes, services, firewall,
 // network) and a shell that runs real-looking commands against it. Cases build on top of this.
 (() => {
 const K = 1024, M = K * K, G = M * K;

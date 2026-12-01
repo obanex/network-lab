@@ -1,4 +1,4 @@
-// Ops Lab field guides: short, practical reading for each track, linked to the cases that exercise it.
+// Ops Knight field guides: short, practical reading for each track, linked to the cases that exercise it.
 window.OpsGuides = {
 sys: [
   { id: 'fs-map', title: 'The Linux filesystem map', kicker: 'Where things live',

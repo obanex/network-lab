@@ -1,4 +1,4 @@
-// Ops Lab cases: real incidents on simulated hosts. Each case builds a machine, lists objectives that are
+// Ops Knight cases: real incidents on simulated hosts. Each case builds a machine, lists objectives that are
 // checked against the machine's live state after every command, and explains what happened once solved.
 (() => {
 const { Machine, K, M, G, b64e } = window.OpsTerm;

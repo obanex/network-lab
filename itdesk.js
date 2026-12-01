@@ -1,4 +1,4 @@
-// Ops Lab IT Support: a helpdesk console with PowerShell-style cmdlets over a simulated directory
+// Ops Knight IT Support: a helpdesk console with PowerShell-style cmdlets over a simulated directory
 // (users, groups, lockout events), print queues, file shares, mailboxes and BitLocker keys.
 (() => {
 const { R, pad, join, lines } = OpsTerm;

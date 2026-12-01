@@ -1,4 +1,4 @@
-// Ops Lab sync: carry progress between devices.
+// Ops Knight sync: carry progress between devices.
 // Inside Claude, progress is saved to a private per-viewer document and follows the signed-in viewer.
 // Anywhere (including the public site), a short progress code or a sync link moves it by hand.
 (() => {

@@ -1,4 +1,4 @@
-// Ops Lab progress: the set of solved case ids, kept in browser storage (with an in-memory copy for
+// Ops Knight progress: the set of solved case ids, kept in browser storage (with an in-memory copy for
 // browsers that block storage) and merged with whatever arrives from sync. Everything else reads it here.
 // Also: best scores per case, unlocked achievements, and which guides and devices you have opened.
 (() => {

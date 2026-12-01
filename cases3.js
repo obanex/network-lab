@@ -1,4 +1,4 @@
-// Ops Lab cases, third batch: brings every track to ten cases and rebuilds the levels as eight
+// Ops Knight cases, third batch: brings every track to ten cases and rebuilds the levels as eight
 // levels of five. IT: leavers, lost phones, licences, a compromised mailbox. Sysadmin: SSH keys,
 // cron's PATH, inodes. Security: an open Redis, a web shell, a rogue root account. Network:
 // /etc/hosts, NTP, a switch port VLAN, MTU over a VPN, ISP failover.

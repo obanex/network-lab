@@ -1,4 +1,4 @@
-// Ops Lab drills for the IT Support, Sysadmin and Security tracks.
+// Ops Knight drills for the IT Support, Sysadmin and Security tracks.
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];

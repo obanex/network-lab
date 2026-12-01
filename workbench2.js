@@ -1,4 +1,4 @@
-// Ops Lab workbenches for IT Support (ticket triage), Sysadmin (a Linux sandbox) and Security (a firewall lab).
+// Ops Knight workbenches for IT Support (ticket triage), Sysadmin (a Linux sandbox) and Security (a firewall lab).
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
