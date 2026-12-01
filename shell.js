@@ -1,56 +1,73 @@
-// Ops Lab shell: hash routing between the home board, the three track pages and the case view.
+// Ops Lab shell: hash routing between the home board, the four track pages and the case view,
+// plus the level locks and the theme picker.
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const { CASES } = OpsCases;
-const SLUG = { net: 'network', sys: 'sysadmin', sec: 'security' };
-const TRACK_OF = { network: 'net', sysadmin: 'sys', security: 'sec' };
+const { CASES, LEVELS } = OpsCases;
+const SLUG = { net: 'network', sys: 'sysadmin', sec: 'security', it: 'support' };
+const TRACK_OF = { network: 'net', sysadmin: 'sys', security: 'sec', support: 'it' };
 const INFO = {
-  net: { name: 'Network', blurb: 'From the cable in the wall to the packet leaving the building: the hardware, addressing, routing and DNS behind every outage.', tabs: ['cases', 'hardware', 'workbench', 'guide', 'drills', 'compare'], bullets: ['8 devices to take apart, panel by panel', 'A workbench that animates ARP, routing and NAT', 'Outages: dead routes, bad DNS, closed ports'] },
-  sys: { name: 'Sysadmin', blurb: 'Keep Linux servers alive: services, disks, permissions, processes and the 3 a.m. pages that come with them.', tabs: ['cases', 'guide'], bullets: ['Full disks and files that will not free', 'Services that will not start', 'Permissions, cron and runaway jobs'] },
-  sec: { name: 'Security', blurb: 'Read the attack in the logs, close the hole, evict the intruder and harden what is left.', tabs: ['cases', 'guide'], bullets: ['Brute force, SQL injection and leaked secrets', 'A real break-in with persistence to remove', 'Phishing, headers and mail filtering'] },
+  it: { name: 'IT Support', blurb: 'The front line: accounts, printers, mailboxes, file access and the people on the other end of the phone.', tabs: ['cases', 'guide'], bullets: ['Lockouts, resets and new starters', 'Print queues, shares and full mailboxes', 'BitLocker keys and verifying callers'] },
+  sys: { name: 'Sysadmin', blurb: 'Keep Linux servers alive: services, disks, memory, certificates, backups and the 3 a.m. pages that come with them.', tabs: ['cases', 'guide'], bullets: ['Full disks, OOM kills and runaway jobs', 'Expired certificates and broken services', 'Backups that only look like they work'] },
+  net: { name: 'Network', blurb: 'From the cable in the wall to the packet leaving the building: the hardware, addressing, routing and DNS behind every outage.', tabs: ['cases', 'hardware', 'workbench', 'guide', 'drills', 'compare'], bullets: ['8 devices to take apart, panel by panel', 'A workbench that animates ARP, routing and NAT', 'Dead routes, DNS zones, duplex and IP conflicts'] },
+  sec: { name: 'Security', blurb: 'Read the attack in the logs, close the hole, evict the intruder and harden what is left.', tabs: ['cases', 'guide'], bullets: ['Brute force, SQL injection and leaked secrets', 'Break-ins, privilege escalation and ransomware', 'Phishing, headers and mail filtering'] },
 };
 const TAB_LABEL = { cases: 'Cases', hardware: 'Hardware', workbench: 'Workbench', guide: 'Field guide', drills: 'Drills', compare: 'Compare' };
-const ORDER = ['sys', 'sec', 'net'];
-const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } } };
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } } };
 
 const flap = (text, cls = '') => `<span class="flap ${cls}" aria-hidden="true">${[...text].map(c => `<i${c === ' ' ? ' class="sp"' : ''}>${c === ' ' ? '' : esc(c)}</i>`).join('')}</span><span class="vh">${esc(text)}</span>`;
 const solved = () => new Set(OpsCases.solved());
+const lock = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
 
-// ── Board rows ──────────────────────────────────────────────────────────────
-function rows(list) {
-  const done = solved();
-  return list.map(c => `<a class="row" data-track="${c.track}" href="#case-${c.id}">
-    <span class="no">${c.no}</span>
-    <span class="t"><b>${esc(c.title)}</b><span>${esc(c.summary)}</span></span>
-    <span class="host">${c.host}</span>
-    <span class="sev sev-${c.sev}">${c.sev}</span>
-    <span class="st">${done.has(c.id) ? flap('SOLVED', 'ok') : flap('OPEN', 'acc')}</span></a>`).join('');
+// ── Board rows and levels ───────────────────────────────────────────────────
+function row(c, done, open) {
+  if (!open) return `<div class="row locked" data-track="${c.track}" aria-disabled="true"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${INFO[c.track].name} · ${c.level}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${lock}</span></div>`;
+  return `<a class="row" data-track="${c.track}" href="#case-${c.id}"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${esc(c.summary)}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${done.has(c.id) ? flap('SOLVED', 'ok') : flap('OPEN', 'acc')}</span></a>`;
 }
-const sevRank = { P1: 0, P2: 1, P3: 2 };
+// Groups cases by level. Locked levels collapse to one line unless `expandLocked` is set.
+function levelBoard(filter, expandLocked) {
+  const done = solved(), open = OpsCases.unlockedLevels();
+  return LEVELS.map((lv, i) => {
+    const cs = lv.ids.map(id => CASES.find(c => c.id === id)).filter(c => c && (!filter || filter(c)));
+    if (!cs.length) return '';
+    const n = lv.ids.filter(id => done.has(id)).length, isOpen = i < open;
+    const need = 5 * i - done.size;
+    const state = isOpen ? `${n}/${lv.ids.length} solved` : `Locked · solve ${need} more case${need === 1 ? '' : 's'}`;
+    const body = isOpen || expandLocked ? `<div class="rows">${cs.map(c => row(c, done, isOpen)).join('')}</div>` : '';
+    return `<section class="lvl${isOpen ? '' : ' is-locked'}" aria-label="Level ${i + 1}"><header class="lv-head"><span class="lv-n">${flap('L' + (i + 1), isOpen ? '' : 'dim')}</span><b>${lv.name}</b><span class="lv-state">${isOpen ? '' : lock}${state}</span></header>${body}</section>`;
+  }).join('');
+}
+function progressHTML() {
+  const done = solved().size, open = OpsCases.unlockedLevels(), total = LEVELS.length * 5;
+  const toNext = open < LEVELS.length ? 5 * open - done : 0;
+  return `<div class="prog" role="group" aria-label="Progress">
+    <div class="prog-segs">${LEVELS.map((lv, i) => { const n = lv.ids.filter(id => solved().has(id)).length; return `<span class="seg-l${i < open ? ' open' : ''}" title="Level ${i + 1}: ${lv.name}"><i style="width:${n / 5 * 100}%"></i></span>`; }).join('')}</div>
+    <p><b>Level ${open} of ${LEVELS.length}</b> unlocked · ${done}/${total} solved${toNext > 0 ? ` · ${toNext} more to open Level ${open + 1}` : open === LEVELS.length && done < total ? ' · every level is open' : done === total ? ' · all cases solved' : ''}</p></div>`;
+}
 
 // ── Home ────────────────────────────────────────────────────────────────────
 function renderHome() {
   const done = solved();
-  const list = [...CASES].sort((a, b) => sevRank[a.sev] - sevRank[b.sev] || ORDER.indexOf(a.track) - ORDER.indexOf(b.track));
-  $('#board-rows').innerHTML = rows(list);
+  $('#board-rows').innerHTML = levelBoard(null, false);
   $('#board-count').textContent = `${CASES.length} incidents · ${done.size} solved`;
+  $('#hero-progress').innerHTML = progressHTML();
   const guides = Object.values(OpsGuides).reduce((n, g) => n + g.length, 0);
-  $('#hero-stats').innerHTML = `<span><b>${CASES.length}</b> cases</span><span><b>${guides}</b> field guides</span><span><b>${DEVICES.length}</b> devices</span><span><b>4</b> workbench missions</span>`;
-  const next = list.find(c => !done.has(c.id) && c.level === 'Beginner') || list.find(c => !done.has(c.id));
-  $('#hero-start').href = '#case-' + (next || list[0]).id;
+  $('#hero-stats').innerHTML = `<span><b>${CASES.length}</b> cases in ${LEVELS.length} levels</span><span><b>${guides}</b> field guides</span><span><b>${DEVICES.length}</b> devices</span><span><b>4</b> workbench missions</span>`;
+  const next = LEVELS.flatMap(l => l.ids).find(id => !done.has(id) && OpsCases.isUnlocked(id)) || LEVELS[0].ids[0];
+  $('#hero-start').href = '#case-' + next;
   $('#hero-start').textContent = done.size ? 'Take the next ticket' : 'Take the first ticket';
-  $('#track-cards').innerHTML = ['net', 'sys', 'sec'].map(t => {
+  $('#track-cards').innerHTML = ['it', 'sys', 'net', 'sec'].map(t => {
     const cs = CASES.filter(c => c.track === t), n = cs.filter(c => done.has(c.id)).length;
     return `<a class="track-card" data-track="${t}" href="#${SLUG[t]}">
       <h3>${INFO[t].name}</h3><p>${esc(INFO[t].blurb)}</p>
       <ul>${INFO[t].bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
       <div class="meter"><span>${cs.length} cases · ${OpsGuides[t].length} guides</span><span class="bar-p" aria-hidden="true"><i style="width:${cs.length ? n / cs.length * 100 : 0}%"></i></span><span>${n}/${cs.length}</span></div></a>`;
   }).join('');
-  $('#foot-progress').textContent = `${done.size} of ${CASES.length} cases solved on this device`;
+  footer();
 }
+const footer = () => { $('#foot-progress').textContent = `${solved().size} of ${CASES.length} cases solved on this device`; };
 function animateFlap() {
   const el = $('#hero-flap'), word = 'OPS LAB';
   el.innerHTML = [...word].map(c => `<i${c === ' ' ? ' class="sp"' : ''}>${c === ' ' ? '' : c}</i>`).join('');
@@ -65,7 +82,7 @@ function animateFlap() {
 }
 
 // ── Track pages ─────────────────────────────────────────────────────────────
-const guideSel = { net: null, sys: null, sec: null };
+const guideSel = {};
 function renderTrack(t, tab, topic) {
   const v = $('#v-track');
   v.dataset.track = t;
@@ -74,9 +91,8 @@ function renderTrack(t, tab, topic) {
   $('#t-tabs').innerHTML = INFO[t].tabs.map(k => `<a href="#${SLUG[t]}${k === 'cases' ? '' : '-' + k}"${k === tab ? ' aria-current="page"' : ''}>${TAB_LABEL[k]}</a>`).join('');
   $$('.tpanel', v).forEach(p => { p.hidden = p.id !== 'p-' + tab; });
   if (tab === 'cases') {
-    const cs = CASES.filter(c => c.track === t);
-    $('#p-cases').innerHTML = `<div class="tpanel-intro"><h2>Open incidents</h2><p>Each case is a simulated server with something wrong. Pick one, read the ticket, fix it in the terminal.</p></div>
-      <div class="board" data-track="${t}"><div class="rows-head" aria-hidden="true"><span>Ticket</span><span>Incident</span><span>Host</span><span>Sev</span><span>Status</span></div><div class="rows">${rows(cs)}</div></div>`;
+    $('#p-cases').innerHTML = `<div class="tpanel-intro"><h2>Incidents by level</h2><p>Each case is a simulated machine with something wrong. Levels mix all four tracks; every five cases you solve, anywhere, opens the next five.</p></div>
+      ${progressHTML()}<div class="board" data-track="${t}">${levelBoard(c => c.track === t, true)}</div>`;
   }
   if (tab === 'guide') renderGuide(t, topic);
   if (tab === 'hardware') requestAnimationFrame(() => window.NetLab?.relayout());
@@ -85,7 +101,7 @@ function renderGuide(t, topic) {
   const list = OpsGuides[t];
   const g = list.find(x => x.id === topic) || list.find(x => x.id === guideSel[t]) || list[0];
   guideSel[t] = g.id;
-  const caseLink = id => { const c = CASES.find(x => x.id === id); return c ? `<a href="#case-${c.id}" data-track="${c.track}">${esc(c.title)}</a>` : ''; };
+  const caseLink = id => { const c = CASES.find(x => x.id === id); if (!c) return ''; return OpsCases.isUnlocked(id) ? `<a href="#case-${c.id}" data-track="${c.track}">${esc(c.title)}</a>` : `<span class="g-locked" data-track="${c.track}">${lock}${esc(c.title)} · Level ${OpsCases.levelOf(id) + 1}</span>`; };
   $('#p-guide').innerHTML = `<div class="guide">
     <nav class="g-index" aria-label="Topics">${list.map(x => `<button type="button" data-g="${x.id}" aria-current="${x.id === g.id}"><span>${esc(x.kicker)}</span><b>${esc(x.title)}</b></button>`).join('')}</nav>
     <article class="g-article">
@@ -98,6 +114,15 @@ function renderGuide(t, topic) {
       ${g.cases?.length ? `<div class="g-practice"><span>Practise it</span>${g.cases.map(caseLink).join('')}</div>` : ''}
     </article></div>`;
   $$('#p-guide [data-g]').forEach(b => b.addEventListener('click', () => { location.hash = `${SLUG[t]}-guide-${b.dataset.g}`; }));
+}
+function renderLocked(id) {
+  const c = CASES.find(x => x.id === id), lv = OpsCases.levelOf(id), need = 5 * lv - solved().size;
+  $('#case-root').innerHTML = `<div class="locked-case" data-track="${c.track}">
+    <p class="kick">${c.no} · ${INFO[c.track].name}</p>${flap('LOCKED', 'dim')}
+    <h1>${esc(c.title)}</h1>
+    <p>This case is in <b>Level ${lv + 1} · ${LEVELS[lv].name}</b>. Solve ${need} more case${need === 1 ? '' : 's'} to open it.</p>
+    ${progressHTML()}
+    <a class="btn" href="#home">Back to the board</a></div>`;
 }
 
 // ── Router ──────────────────────────────────────────────────────────────────
@@ -113,24 +138,55 @@ function route() {
   }
   $$('.view').forEach(v => { v.hidden = v.id !== 'v-' + view; });
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  const key = view + '|' + t + '|' + (view === 'case' ? caseId : '');
+  const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
+  const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : '');
   if (view === 'home') { renderHome(); document.title = 'Ops Lab'; }
   if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; }
-  if (view === 'case') { if (key !== last) { const cs = OpsCases.open(caseId, $('#case-root')); document.title = `${cs.title} · Ops Lab`; } }
+  if (view === 'case' && key !== last) {
+    const c = CASES.find(x => x.id === caseId);
+    if (locked) renderLocked(caseId); else OpsCases.open(caseId, $('#case-root'));
+    document.title = `${c.title} · Ops Lab`;
+  }
   if (key !== last || view === 'track') window.scrollTo(0, 0);
   last = key;
 }
 window.addEventListener('hashchange', route);
-window.addEventListener('ops-solved', () => { $('#foot-progress').textContent = `${solved().size} of ${CASES.length} cases solved on this device`; });
 
-// ── Theme switch (per viewer) ───────────────────────────────────────────────
-const root = document.documentElement;
-const saved = store.get('ops-theme'); if (saved) root.dataset.theme = saved;
-$('#theme').addEventListener('click', () => {
-  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : !matchMedia('(prefers-color-scheme: light)').matches;
-  root.dataset.theme = dark ? 'light' : 'dark'; store.set('ops-theme', root.dataset.theme);
-  window.NetLab?.relayout();
+// A solve can open the next level: say so, once.
+let openBefore = OpsCases.unlockedLevels();
+window.addEventListener('ops-solved', () => {
+  footer();
+  const now = OpsCases.unlockedLevels();
+  if (now > openBefore) toast(`Level ${now} unlocked · ${LEVELS[now - 1].name}`, `Five new cases are open on the board.`);
+  openBefore = now;
 });
+function toast(title, body) {
+  const el = $('#toast');
+  el.innerHTML = `${flap('UNLOCKED', 'ok')}<div><b>${esc(title)}</b><span>${esc(body)}</span></div><a class="btn sm" href="#home">See the board</a><button type="button" class="t-x" aria-label="Dismiss">×</button>`;
+  el.hidden = false;
+  el.querySelector('.t-x').addEventListener('click', () => { el.hidden = true; });
+  el.querySelector('a').addEventListener('click', () => { el.hidden = true; });
+  clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 12000);
+}
+
+// ── Theme picker (per viewer) ───────────────────────────────────────────────
+const PALETTES = [
+  ['auto', 'Auto', 'Aurora at night, Daylight by day'],
+  ['aurora', 'Aurora', 'Indigo night with violet and teal light'],
+  ['ocean', 'Deep sea', 'Blue-green depths'],
+  ['ember', 'Ember', 'Warm plum and copper'],
+  ['daylight', 'Daylight', 'Soft periwinkle, light'],
+  ['mint', 'Mint', 'Fresh green-blue, light'],
+];
+const root = document.documentElement;
+const applyPalette = p => { if (p && p !== 'auto') root.dataset.palette = p; else delete root.dataset.palette; $$('#palettes [data-p]').forEach(b => b.setAttribute('aria-checked', String((p || 'auto') === b.dataset.p))); };
+$('#palettes').innerHTML = `<p class="kick">Theme</p>${PALETTES.map(([id, name, d]) => `<button type="button" role="menuitemradio" data-p="${id}" aria-checked="false"><i class="sw sw-${id}" aria-hidden="true"></i><span><b>${name}</b><small>${d}</small></span></button>`).join('')}`;
+applyPalette(store.get('ops-palette'));
+const menu = $('#palettes'), btn = $('#theme');
+btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
+menu.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; applyPalette(b.dataset.p); store.set('ops-palette', b.dataset.p === 'auto' ? null : b.dataset.p); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); window.NetLab?.relayout(); });
+document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#palettes')) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { menu.hidden = true; btn.focus(); } });
 
 animateFlap();
 route();

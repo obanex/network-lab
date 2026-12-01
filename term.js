@@ -191,20 +191,27 @@ class Machine {
     this.sessions = [{ user: 'admin', tty: 'pts/0', from: '10.0.5.99', at: '03:02' }];
     this.lastLog = ['admin    pts/0        10.0.5.99        Sat Nov 30 03:02   still logged in'];
   }
+  sudoRules(u) {
+    const files = ['/etc/sudoers', ...this.children('/etc/sudoers.d')];
+    const rules = [];
+    if (this.groupsOf(u).includes('sudo')) rules.push('    (ALL : ALL) ALL   [via group sudo]');
+    for (const f of files) for (const l of (this.read(f) || '').split('\n')) { const t = l.trim(); if (!t || t.startsWith('#') || t.startsWith('Defaults')) continue; const [who, ...rest] = t.split(/\s+/); if (who === u) rules.push(`    ${rest.join(' ').replace(/^ALL=/, '')}   [${f}]`); }
+    return rules.length ? `User ${u} may run the following commands on ${this.hostname}:\n${rules.join('\n')}\n` : `User ${u} is not allowed to run sudo on ${this.hostname}.\n`;
+  }
   passwd() { return Object.entries(this.users).map(([u, v]) => `${u}:x:${v.uid}:${v.uid}::${v.home}:${v.shell}`).join('\n') + '\n'; }
 }
 const dirname = p => p.replace(/\/[^/]*$/, '') || '/';
 const basename = p => p.replace(/.*\//, '');
 
 // ── Parsing ─────────────────────────────────────────────────────────────────
-function tokenize(line) {
+function tokenize(line, raw) {
   const toks = []; let cur = null, q = null, quoted = false;
   const push = () => { if (cur !== null) toks.push({ t: 'w', v: cur, q: quoted }); cur = null; quoted = false; };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (q) { if (c === q) { q = null; } else if (c === '\\' && q === '"' && i + 1 < line.length) { cur += line[++i]; } else cur += c; continue; }
     if (c === '"' || c === "'") { q = c; cur ??= ''; quoted = true; continue; }
-    if (c === '\\' && i + 1 < line.length) { cur = (cur ?? '') + line[++i]; continue; }
+    if (c === '\\' && !raw && i + 1 < line.length) { cur = (cur ?? '') + line[++i]; continue; }
     if (/\s/.test(c)) { push(); continue; }
     const two = line.slice(i, i + 2), four = line.slice(i, i + 4);
     if (four === '2>&1') { push(); i += 3; continue; }
@@ -218,8 +225,8 @@ function tokenize(line) {
   push();
   return { toks };
 }
-function parse(line) {
-  const r = tokenize(line); if (r.err) return r;
+function parse(line, raw) {
+  const r = tokenize(line, raw); if (r.err) return r;
   const seq = []; let pipe = [], cmd = { args: [], out: null, append: false, errNull: false, inp: null }, link = ';';
   const endCmd = () => { if (cmd.args.length) pipe.push(cmd); cmd = { args: [], out: null, append: false, errNull: false, inp: null }; };
   const endPipe = next => { endCmd(); if (pipe.length) seq.push({ pipe, link }); pipe = []; link = next; };
@@ -264,7 +271,7 @@ const canWriteAt = (c, a) => { const n = c.m.node(a); return n ? c.m.can(c.user,
 const CMDS = {};
 const def = (names, fn, help) => { for (const n of [].concat(names)) CMDS[n] = Object.assign(fn, { help }); };
 
-def('help', c => R(`Commands you can use here:
+def('help', c => c.m.helpText ? R(c.m.helpText) : R(`Commands you can use here:
 
   Files      ls cd pwd cat less head tail grep wc sort uniq cut awk sed find
              touch mkdir rm mv cp chmod chown chgrp stat file nano base64 sha256sum
@@ -452,15 +459,33 @@ def('rm', (c, args) => {
 def(['mv', 'cp'], function (c, args) {
   const isMv = String(this) === 'mv';
   const { f, rest } = flagsOf(args);
-  if (rest.length < 2) return R('', `${isMv ? 'mv' : 'cp'}: missing destination file operand`);
-  const [src, dst] = rest, a = c.m.abs(src); let b = c.m.abs(dst);
-  const n = c.m.node(a); if (!n) return R('', `${isMv ? 'mv' : 'cp'}: cannot stat '${src}': No such file or directory`);
-  if (c.m.node(b)?.type === 'd') b = b + '/' + basename(a);
-  if (!canWriteAt(c, b) || (isMv && !c.m.can(c.user, dirname(a), 2))) return R('', `${isMv ? 'mv' : 'cp'}: cannot create regular file '${dst}': Permission denied`);
-  for (const [k, v] of [...c.m.fs]) if (k === a || k.startsWith(a + '/')) { c.m.fs.set(b + k.slice(a.length), isMv ? v : { ...v, owner: c.user }); if (isMv) c.m.fs.delete(k); }
-  return R();
+  const name = isMv ? 'mv' : 'cp';
+  if (rest.length < 2) return R('', `${name}: missing destination file operand`);
+  const dst = rest[rest.length - 1], srcs = rest.slice(0, -1), dstAbs = c.m.abs(dst), err = [];
+  if (srcs.length > 1 && c.m.node(dstAbs)?.type !== 'd') return R('', `${name}: target '${dst}' is not a directory`);
+  for (const src of srcs) {
+    const a = c.m.abs(src); let b = dstAbs;
+    const n = c.m.node(a); if (!n) { err.push(`${name}: cannot stat '${src}': No such file or directory`); continue; }
+    if (n.type === 'd' && !isMv && !f.has('r') && !f.has('R') && !f.has('a')) { err.push(`cp: -r not specified; omitting directory '${src}'`); continue; }
+    if (c.m.node(b)?.type === 'd') b = b + '/' + basename(a);
+    if (!canWriteAt(c, b) || (isMv && !c.m.can(c.user, dirname(a), 2))) { err.push(`${name}: cannot create regular file '${dst}': Permission denied`); continue; }
+    for (const [k, v] of [...c.m.fs]) if (k === a || k.startsWith(a + '/')) { c.m.fs.set(b + k.slice(a.length), isMv ? v : { ...v, owner: f.has('a') || f.has('p') ? v.owner : c.user }); if (isMv) c.m.fs.delete(k); }
+  }
+  return R('', err.join('\n'));
 }, 'move or copy files');
-CMDS.mv = CMDS.mv.bind('mv'); CMDS.mv.help = 'move or rename files'; CMDS.cp = CMDS.cp.bind('cp'); CMDS.cp.help = 'copy files';
+CMDS.mv = CMDS.mv.bind('mv'); CMDS.mv.help = 'move or rename files'; CMDS.cp = CMDS.cp.bind('cp'); CMDS.cp.help = 'copy files (-r for directories)';
+def('rsync', (c, args) => {
+  const { rest } = flagsOf(args.filter(a => !a.startsWith('--')));
+  if (rest.length < 2) return R('', 'rsync: usage: rsync -a SRC/ DEST/');
+  const [src, dst] = rest, a = c.m.abs(src), b = c.m.abs(dst);
+  if (!c.m.node(a)) return R('', `rsync: change_dir "${src}" failed: No such file or directory (2)`);
+  // A trailing slash copies the directory's contents; without one, the directory itself.
+  const into = src.endsWith('/') ? b : b + '/' + basename(a);
+  if (!canWriteAt(c, into)) return R('', `rsync: mkdir "${dst}" failed: Permission denied (13)`);
+  let n = 0;
+  for (const [k, v] of [...c.m.fs]) if (k === a || k.startsWith(a + '/')) { const t = into + k.slice(a.length); if (t === into && v.type === 'd') { c.m.mkdir(t, { owner: v.owner, group: v.group, mode: v.mode }); continue; } c.m.mkdir(dirname(t)); c.m.fs.set(t, { ...v }); n++; }
+  return R(args.some(x => /v/.test(x) && x.startsWith('-')) ? `sending incremental file list\n${n} files transferred\n` : '');
+}, 'copy a directory tree: rsync -a SRC/ DEST/');
 def('chmod', (c, args) => {
   const { f, rest } = flagsOf(args.filter(a => !/^[ugoa]*[+-=][rwxst]+$/.test(a) || false));
   const modeArg = args.find(a => /^[0-7]{3,4}$/.test(a) || /^[ugoa]*[+-=][rwxst]+(,[ugoa]*[+-=][rwxst]+)*$/.test(a));
@@ -530,7 +555,8 @@ def('du', (c, args) => {
   }
   return R(join(out), err.join('\n'));
 }, 'space used by files (-sh, --max-depth=1)');
-def('free', (c, a) => R(`               total        used        free      shared  buff/cache   available\nMem:           7.8Gi       ${c.m.flags.memUsed || '2.1Gi'}       ${c.m.flags.memFree || '3.9Gi'}        12Mi       1.8Gi       5.4Gi\nSwap:          2.0Gi          0B       2.0Gi\n`), 'memory use (-h)');
+def('free', c => { const mm = c.m.mem || {}; return R(`               total        used        free      shared  buff/cache   available\nMem:           ${pad(mm.total || '7.8Gi', 5, true)}       ${pad(mm.used || c.m.flags.memUsed || '2.1Gi', 5, true)}       ${pad(mm.free || c.m.flags.memFree || '3.9Gi', 5, true)}        12Mi       ${pad(mm.cache || '1.8Gi', 5, true)}       ${pad(mm.avail || '5.4Gi', 5, true)}\nSwap:          ${pad(mm.swap || '2.0Gi', 5, true)}          0B       ${pad(mm.swap || '2.0Gi', 5, true)}\n`); }, 'memory use (-h)');
+def('dmesg', c => R(join(c.m.kernelLog || ['[    0.000000] Linux version 6.1.0-27-amd64'])), 'kernel messages');
 const psRows = (c, sortCpu) => { const l = [...c.m.procs]; if (sortCpu) l.sort((a, b) => b.cpu - a.cpu); return l; };
 def('ps', (c, args) => {
   const sortCpu = args.some(a => /sort=-?%?cpu|sort=-pcpu/.test(a)), sortMem = args.some(a => /sort=-%?mem/.test(a));
@@ -561,7 +587,7 @@ def(['pkill', 'killall'], (c, args) => {
   return R('', denied.length ? `pkill: killing pid ${denied[0].pid} failed: Operation not permitted` : '', hits.length ? 0 : 1);
 }, 'stop processes by name (-f matches full command)');
 def('systemctl', (c, args) => {
-  const [verb, ...rest] = args.filter(a => !a.startsWith('--') || a === '--failed');
+  const now = args.includes('--now'); const [verb, ...rest] = args.filter(a => !a.startsWith('--') || a === '--failed');
   const names = rest.map(n => n.replace(/\.service$/, '').replace(/^sshd$/, 'ssh'));
   if (!verb || verb === 'list-units' || verb === '--failed') {
     const failedOnly = args.includes('--failed') || verb === '--failed';
@@ -588,8 +614,8 @@ def('systemctl', (c, args) => {
     else if (verb === 'stop') c.m.stopService(n);
     else if (verb === 'restart') { c.m.stopService(n); const e = c.m.startService(n); if (e) err.push(e); }
     else if (verb === 'reload') { if (s.active !== 'active') { err.push(`${n}.service is not active, cannot reload.`); continue; } const e = s.reload ? s.reload(c.m) : null; if (e) { err.push(`Job for ${n}.service failed.\nSee "systemctl status ${n}.service" and "journalctl -xeu ${n}.service" for details.`); [].concat(e).forEach(l => c.m.log(n, l)); } else c.m.log(n, `Reloaded ${s.desc}.`); }
-    else if (verb === 'enable') { s.enabled = true; out.push(`Created symlink /etc/systemd/system/multi-user.target.wants/${n}.service → /lib/systemd/system/${n}.service.`); }
-    else if (verb === 'disable') { s.enabled = false; out.push(`Removed "/etc/systemd/system/multi-user.target.wants/${n}.service".`); }
+    else if (verb === 'enable') { s.enabled = true; if (now) { const e = c.m.startService(n); if (e) err.push(e); } out.push(`Created symlink /etc/systemd/system/multi-user.target.wants/${n}.service → /lib/systemd/system/${n}.service.`); }
+    else if (verb === 'disable') { s.enabled = false; if (now) c.m.stopService(n); out.push(`Removed "/etc/systemd/system/multi-user.target.wants/${n}.service".`); }
     else err.push(`Unknown command verb ${verb}.`);
   }
   return R(join(out), err.join('\n'), err.length ? 1 : (verb === 'status' && names.some(n => c.m.services[n]?.active !== 'active') ? 3 : 0));
@@ -598,6 +624,7 @@ def('service', (c, a) => CMDS.systemctl(c, [a[1], a[0]]), 'old-style service con
 def('journalctl', (c, args) => {
   let unit = null, n = null;
   for (let i = 0; i < args.length; i++) { const a = args[i]; if (a === '-u') unit = args[++i]; else if (a.startsWith('-u')) unit = a.slice(2); else if (/^-xeu$/.test(a)) unit = args[++i]; else if (a === '-n') n = +args[++i]; else if (/^--unit=/.test(a)) unit = a.slice(7); }
+  if (args.includes('-k') || args.includes('--dmesg')) return R(join(c.m.kernelLog || ['-- No entries --']));
   if (unit) unit = unit.replace(/\.service$/, '').replace(/^sshd$/, 'ssh');
   if (unit && !c.m.services[unit]) return R('-- No entries --\n');
   let l = unit ? c.m.services[unit].logs : c.m.syslog;
@@ -662,7 +689,8 @@ def('curl', (c, args) => {
   if (route?.local) {
     const l = c.m.listeners().find(x => x.port === port && (x.addr === '0.0.0.0' || x.addr === '*' || x.addr === r.ip || (x.addr === '127.0.0.1' && r.ip === '127.0.0.1')));
     if (!l) return R('', `curl: (7) Failed to connect to ${hostName} port ${port} after 0 ms: Couldn't connect to server`, 7);
-    res = c.m.http?.({ host: hostName, port, path, svc: l.svc }) || { status: 200, body: 'OK\n' };
+    res = c.m.http?.({ host: hostName, port, path, svc: l.svc, scheme }) || { status: 200, body: 'OK\n' };
+    if (res.curlErr) return R('', res.curlErr, res.code || 60);
   } else {
     if (!route) return R('', `curl: (7) Failed to connect to ${hostName} port ${port}: Network is unreachable`, 7);
     res = { status: 200, headers: { 'content-type': 'text/html' }, body: `<!doctype html><title>${hostName}</title><h1>${hostName}</h1>\n` };
@@ -743,7 +771,7 @@ def('lsof', (c, args) => {
   return R(join([head, ...files, ...del]));
 }, 'open files: lsof +L1 shows deleted-but-open files');
 def('find', (c, args) => {
-  let root = '.', i = 0; const tests = [];
+  let root = '.', i = 0, del = false; const tests = [];
   if (args[0] && !args[0].startsWith('-')) { root = args[0]; i = 1; }
   for (; i < args.length; i++) {
     const a = args[i], v = args[i + 1];
@@ -753,7 +781,8 @@ def('find', (c, args) => {
     else if (a === '-size') { const m = /^([+-]?)(\d+)([kMG]?)$/.exec(v); const lim = +m[2] * ({ '': 512, k: K, M, G })[m[3]]; tests.push((p, n) => n.type === 'f' && (m[1] === '+' ? c.m.size(p) > lim : m[1] === '-' ? c.m.size(p) < lim : true)); i++; }
     else if (a === '-perm') { const want = parseInt(v.replace(/^[-/]/, '').replace(/^o\+w$/, '2').replace(/^u=s$/, '4000'), 8); tests.push((p, n) => (n.mode & want) === want); i++; }
     else if (a === '-mmin' || a === '-mtime' || a === '-newer') { const v2 = v; tests.push((p, n) => a === '-mmin' && v2.startsWith('-') ? !!n.recent : a === '-mtime' && v2.startsWith('-') ? !!n.recent : true); i++; }
-    else if (a === '-exec' || a === '-delete') return R('', `find: ${a} is disabled in this lab; pipe the list into another command instead`);
+    else if (a === '-exec') return R('', 'find: -exec is disabled in this lab; use -delete, or pipe the list into another command');
+    else if (a === '-delete') del = true;
   }
   const base = c.m.abs(root), out = [], err = [];
   for (const [k, n] of c.m.fs) {
@@ -761,6 +790,11 @@ def('find', (c, args) => {
     if (k.startsWith('/proc')) continue;
     if (!c.m.can(c.user, dirname(k), 4) && c.user !== 'root') { if (!err.includes(`find: '${dirname(k)}': Permission denied`)) err.push(`find: '${dirname(k)}': Permission denied`); continue; }
     if (tests.every(t => t(k, n))) out.push(root === '.' ? '.' + k.slice(base.length) || '.' : (root.endsWith('/') && root !== '/' ? root.slice(0, -1) : root === '/' ? '' : root) + k.slice(base === '/' ? 0 : base.length));
+  }
+  if (del) {
+    const errs = [];
+    for (const p of out) { const a = c.m.abs(p), n = c.m.node(a); if (!n) continue; if (!c.m.can(c.user, dirname(a), 2)) { errs.push(`find: cannot delete '${p}': Permission denied`); continue; } if (n.type === 'd' && c.m.children(a).length) continue; c.m.remove(a); }
+    return R('', [...err.slice(0, 3), ...errs.slice(0, 5)].join('\n'));
   }
   return R(join(out.sort()), err.slice(0, 3).join('\n'));
 }, 'find files: find /path -name "*.log" -size +100M');
@@ -788,6 +822,8 @@ def('netplan', (c, args) => {
   const dns = /addresses:\s*\[([^\]]*)\]/g; let m, ns = [];
   const nsBlock = /nameservers:[\s\S]*?addresses:\s*\[([^\]]*)\]/.exec(live); if (nsBlock) ns = nsBlock[1].split(',').map(s => s.trim()).filter(Boolean);
   if (ns.length) c.m.write('/etc/resolv.conf', '# managed by netplan\n' + ns.map(s => `nameserver ${s}`).join('\n') + '\n');
+  const addr = /^\s*addresses:\s*\[\s*([\d.]+)\/(\d+)/m.exec(live.replace(/nameservers:[\s\S]*?\]/, ''));
+  if (addr) { c.m.ip = addr[1]; c.m.net.ifaces[0].ip = addr[1]; c.m.net.ifaces[0].prefix = +addr[2]; c.m.net.routes.forEach(r => { if (r.src) r.src = addr[1]; }); }
   c.m.flags.netplanApplied = true;
   return R();
 }, 'apply /etc/netplan config');
@@ -815,7 +851,7 @@ function runLine(m, line, extra = {}) {
   const trimmed = line.trim();
   if (!trimmed) return { out: '', err: '' };
   m.history.push(trimmed);
-  const p = parse(trimmed);
+  const p = parse(trimmed, m.ps);
   if (p.err) return { out: '', err: `bash: ${p.err}` };
   let out = '', err = '', last = 0;
   for (const { pipe, link } of p.seq) {
@@ -833,14 +869,15 @@ function runLine(m, line, extra = {}) {
         if (words[0] === '-u') { user = words[1]; words = words.slice(2); }
         else user = 'root';
         if (words[0] === '-i' || words[0] === '-s' || (words[0] === 'su' && words.length <= 2)) { m.root = true; m.cwd = '/root'; continue; }
+        if (words[0] === '-l') { const who = words.includes('-U') ? words[words.indexOf('-U') + 1] : m.user; stdin = m.sudoRules(who); continue; }
       }
       if (!words.length) continue;
       if (cmd.inp) { const r = readFile({ m, user }, cmd.inp, 'bash'); if (r.err) { err += r.err.replace(/^bash: /, 'bash: ') + '\n'; last = 1; break; } stdin = r.text; }
       const name = words[0];
       if (name === 'exit' || name === 'logout') { if (m.root) { m.root = false; m.cwd = m.users.admin.home; stdin = ''; continue; } stdin = 'logout\n(this is a lab: the session stays open)\n'; continue; }
-      if (name === 'clear') { extra.clear?.(); stdin = ''; continue; }
+      if (name === 'clear' || (m.ps && /^(cls|clear-host)$/i.test(name))) { extra.clear?.(); stdin = ''; continue; }
       if (name === 'objectives' || name === 'hint' || name === 'submit' || name === 'reset') { stdin = (extra.lab?.(name, words.slice(1)) || ''); continue; }
-      const fn = m.cmds?.[name] || CMDS[name];
+      const fn = m.cmds?.[name] || m.cmds?.[name.toLowerCase()] || CMDS[name];
       if (!fn) { err += `bash: ${name}: command not found\n`; last = 127; stdin = ''; break; }
       let r;
       try { r = fn({ m, user }, words.slice(1), stdin); } catch (e) { console.error(e); r = R('', `${name}: something went wrong in the lab simulator (${e.message})`); }
@@ -877,7 +914,7 @@ class Terminal {
     root.addEventListener('click', e => { if (!getSelection().toString() && !e.target.closest('.t-editor')) this.inp.focus({ preventScroll: true }); });
     this.prompt();
   }
-  prompt() { const m = this.m, u = m.who(), home = m.users[u]?.home; const cwd = home && (m.cwd === home || m.cwd.startsWith(home + '/')) ? '~' + m.cwd.slice(home.length) : m.cwd; this.ps1.textContent = `${u}@${m.hostname}:${cwd}${u === 'root' ? '#' : '$'}`; this.ps1.className = 't-ps1' + (u === 'root' ? ' root' : ''); }
+  prompt() { if (this.m.ps) { this.ps1.textContent = `PS ${this.m.psCwd || 'C:\\Users\\' + this.m.user}>`; this.ps1.className = 't-ps1 ps'; return; } const m = this.m, u = m.who(), home = m.users[u]?.home; const cwd = home && (m.cwd === home || m.cwd.startsWith(home + '/')) ? '~' + m.cwd.slice(home.length) : m.cwd; this.ps1.textContent = `${u}@${m.hostname}:${cwd}${u === 'root' ? '#' : '$'}`; this.ps1.className = 't-ps1' + (u === 'root' ? ' root' : ''); }
   print(text, cls = '') { if (!text) return; const d = document.createElement('pre'); d.className = 't-o ' + cls; d.textContent = text.replace(/\n$/, ''); this.out.appendChild(d); this.trim(); this.scroll.scrollTop = this.scroll.scrollHeight; }
   printHTML(html, cls = '') { const d = document.createElement('div'); d.className = 't-o ' + cls; d.innerHTML = html; this.out.appendChild(d); this.scroll.scrollTop = this.scroll.scrollHeight; }
   trim() { while (this.out.children.length > 400) this.out.firstChild.remove(); }
@@ -928,5 +965,5 @@ class Terminal {
   }
 }
 
-window.OpsTerm = { Machine, Terminal, runLine, human, K, M, G, b64e, b64d, inCidr, dirname, basename };
+window.OpsTerm = { Machine, Terminal, runLine, human, K, M, G, b64e, b64d, inCidr, dirname, basename, CMDS, R, pad, join, lines };
 })();

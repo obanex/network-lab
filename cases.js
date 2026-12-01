@@ -723,7 +723,7 @@ Tacos at 12:30? Reply by Thursday.
 ];
 
 // ── Case runner UI ──────────────────────────────────────────────────────────
-const TRACKS = { net: 'Network', sys: 'Sysadmin', sec: 'Security' };
+const TRACKS = { net: 'Network', sys: 'Sysadmin', sec: 'Security', it: 'IT Support' };
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('ops-solved') || '[]'); } catch (e) { return []; } },
   add(id) { try { const s = new Set(store.get()); s.add(id); localStorage.setItem('ops-solved', JSON.stringify([...s])); } catch (e) { /* storage unavailable */ } },
@@ -739,7 +739,7 @@ function openCase(id, root) {
   root.innerHTML = `
     <div class="case" data-track="${cs.track}">
       <aside class="ticket">
-        <a class="tk-back" href="#${{ net: 'network', sys: 'sysadmin', sec: 'security' }[cs.track]}">← ${TRACKS[cs.track]} cases</a>
+        <a class="tk-back" href="#${{ net: 'network', sys: 'sysadmin', sec: 'security', it: 'support' }[cs.track]}">← ${TRACKS[cs.track]} cases</a>
         <div class="tk-id"><span>${cs.no}</span><span class="sev sev-${cs.sev}">${cs.sev}</span><span>${cs.level}</span><span>~${cs.minutes} min</span></div>
         <h1 class="tk-title">${cs.title}</h1>
         <dl class="tk-meta"><div><dt>Host</dt><dd>${cs.host}</dd></div><div><dt>Reported by</dt><dd>${cs.from}</dd></div></dl>
@@ -752,7 +752,7 @@ function openCase(id, root) {
         <div class="tk-actions"><button type="button" class="btn ghost sm" id="tk-reset">Reset the machine</button></div>
       </aside>
       <section class="console" aria-label="Terminal">
-        <div class="con-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="con-title">ssh admin@${cs.host}</span><span class="con-state" id="con-state"></span></div>
+        <div class="con-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="con-title">${cs.track === 'it' ? 'helpdesk console · ' + cs.host : 'ssh admin@' + cs.host}</span><span class="con-state" id="con-state"></span></div>
         <div class="con-body" id="con-body"></div>
         <div class="con-lost" id="con-lost" hidden><p><b>Connection to ${cs.host} closed by remote host.</b></p><p>You enabled the firewall without allowing SSH from your own address, so it dropped your session. On a real server, this is where you call the data centre. Here, you can try again.</p><button type="button" class="btn" id="tk-retry">Reconnect with a fresh machine</button></div>
       </section>
@@ -786,7 +786,12 @@ function openCase(id, root) {
       if (!a) return 'Usage: submit ANSWER   (for example: submit 192.0.2.1)\n';
       const qs = cs.questions || [];
       const hit = qs.findIndex((q, i) => !st.answered.has(i) && q.answers.some(x => norm(x) === a));
-      if (hit >= 0) { st.answered.add(hit); return `Correct: ${qs[hit].text} → ${args.join(' ')}\n`; }
+      if (hit >= 0) {
+        const block = qs[hit].before?.(m); if (block) return block + '\n';
+        st.answered.add(hit); qs[hit].onCorrect?.(m); return `Correct: ${qs[hit].text} → ${args.join(' ')}\n`;
+      }
+      const wrong = qs.map(q => q.wrong && Object.entries(q.wrong).find(([k]) => norm(k) === a)).find(Boolean);
+      if (wrong) return wrong[1] + '\n';
       if (qs.some((q, i) => st.answered.has(i) && q.answers.some(x => norm(x) === a))) return 'Already answered.\n';
       return qs.length ? `“${args.join(' ')}” does not answer any open question. Open questions:\n${qs.filter((q, i) => !st.answered.has(i)).map(q => '  · ' + q.text).join('\n')}\n` : 'This case has no questions to submit; the checklist is checked automatically.\n';
     }
@@ -806,7 +811,7 @@ function openCase(id, root) {
         if (m.flags.lockedOut && !st.lost) { st.lost = true; root.querySelector('#con-lost').hidden = false; body.querySelector('.t-in').disabled = true; }
       },
     });
-    term.print(`Linux ${cs.host} 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1 x86_64\nLast login: Sat Nov 30 03:02:11 2026 from 10.0.5.99`, 't-dim');
+    term.print(m.ps ? `PowerShell 7.4 · helpdesk console on ${m.hostname} · domain corp.example\nSigned in as corp\\it.admin (Helpdesk tier 1)` : `Linux ${cs.host} 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1 x86_64\nLast login: Sat Nov 30 03:02:11 2026 from 10.0.5.99`, 't-dim');
     term.printHTML(`Ticket <b>${cs.no}</b> is assigned to you. Type <code>objectives</code> for the checklist, <code>help</code> for commands, <code>hint</code> if you are stuck.`, 't-note');
     st.justSolved = allObj().every(o => o.done);
     renderObj();
@@ -819,5 +824,5 @@ function openCase(id, root) {
   return cs;
 }
 
-window.OpsCases = { CASES, TRACKS, open: openCase, solved: () => store.get(), nginxErrors };
+window.OpsCases = { CASES, TRACKS, open: openCase, solved: () => store.get(), nginxErrors, helpers: { addNginx, rng, pick, two, render, normalTraffic, accessLine, sshFail } };
 })();
