@@ -152,6 +152,7 @@ function route() {
     if (TRACK_OF[slug]) { view = 'track'; t = TRACK_OF[slug]; if (sub && INFO[t].tabs.includes(sub)) tab = sub; if (sub === 'guide' && rest.length) topic = rest.join('-'); }
   }
   $$('.view').forEach(v => { v.hidden = v.id !== 'v-' + view; });
+  if (t) document.body.dataset.track = t; else document.body.removeAttribute('data-track');
   $$('[data-nav]').forEach(a => { if (a.dataset.nav === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
   const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : '');
@@ -195,20 +196,18 @@ function toast(title, body) {
 
 // ── Theme picker (per viewer) ───────────────────────────────────────────────
 const PALETTES = [
-  ['auto', 'Auto', 'Aurora at night, Daylight by day'],
-  ['aurora', 'Aurora', 'Indigo night with violet and teal light'],
-  ['ocean', 'Deep sea', 'Blue-green depths'],
-  ['ember', 'Ember', 'Warm plum and copper'],
-  ['daylight', 'Daylight', 'Soft periwinkle, light'],
-  ['mint', 'Mint', 'Fresh green-blue, light'],
+  ['sky', 'Sky', 'Pale blue with a cobalt header'],
+  ['mint', 'Mint', 'Fresh green with a teal header'],
+  ['lilac', 'Lilac', 'Soft violet with a purple header'],
+  ['peach', 'Peach', 'Warm peach with a coral header'],
 ];
 const root = document.documentElement;
-const applyPalette = p => { if (p && p !== 'auto') root.dataset.palette = p; else delete root.dataset.palette; $$('#palettes [data-p]').forEach(b => b.setAttribute('aria-checked', String((p || 'auto') === b.dataset.p))); };
+const applyPalette = p => { if (!PALETTES.some(x => x[0] === p)) p = 'sky'; if (p !== 'sky') root.dataset.palette = p; else root.removeAttribute('data-palette'); $$('#palettes [data-p]').forEach(b => b.setAttribute('aria-checked', String(p === b.dataset.p))); };
 $('#palettes').innerHTML = `<p class="kick">Theme</p>${PALETTES.map(([id, name, d]) => `<button type="button" role="menuitemradio" data-p="${id}" aria-checked="false"><i class="sw sw-${id}" aria-hidden="true"></i><span><b>${name}</b><small>${d}</small></span></button>`).join('')}`;
 applyPalette(store.get('ops-palette'));
 const menu = $('#palettes'), btn = $('#theme');
 btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
-menu.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; applyPalette(b.dataset.p); store.set('ops-palette', b.dataset.p === 'auto' ? null : b.dataset.p); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); window.NetLab?.relayout(); });
+menu.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; applyPalette(b.dataset.p); store.set('ops-palette', b.dataset.p === 'sky' ? null : b.dataset.p); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); window.NetLab?.relayout(); });
 document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#palettes')) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { menu.hidden = true; btn.focus(); } });
 

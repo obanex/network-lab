@@ -38,7 +38,7 @@ lesson, and every track has a find-the-part quiz.
 automatically. Anywhere, the Progress button gives a short code (like `OPS-A000-07Y`) and a sync link;
 enter the code or open the link on another device and the solved cases merge.
 
-**Themes.** Five colour palettes (Aurora, Deep sea, Ember, Daylight, Mint), or Auto to follow the system.
+**Themes.** A light, colourful design: white cards on a tinted page, with a header band in each track's colour. Four palettes in the Theme menu: Sky, Mint, Lilac and Peach.
 
 ## The simulated shell
 
@@ -64,7 +64,7 @@ Then open <http://localhost:8000>.
 
 | File | What it holds |
 | --- | --- |
-| `index.html` | Layout and styles (five colour palettes) |
+| `index.html` | Layout and styles (four light palettes) |
 | `shell.js` | Routing, home board, track pages, field-guide reader |
 | `progress.js`, `sync.js` | Solved-case store, progress codes, sync links and Claude account sync |
 | `term.js` | The simulated host, shell and terminal UI |
