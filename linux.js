@@ -128,11 +128,13 @@ function openLesson(l, root) {
   const help = `Commands you can use here:
 
   Move       pwd ls cd tree
-  Files      touch mkdir rmdir cp mv rm cat less head tail wc nano
+  Files      touch mkdir rmdir cp mv rm ln cat less head tail wc nano
   Text       grep sort uniq cut awk sed echo
-  Users      whoami id groups sudo chmod chown
+  Users      whoami id groups sudo chmod chown useradd usermod userdel groupadd
   Processes  ps top kill pkill systemctl journalctl
-  System     df du find ip ping nslookup ss crontab history man type env
+  System     df du find ip ping nslookup ss crontab apt tar gzip zcat
+  Shell      alias export env source history man type test [ ] bash
+             if …; then …; fi    for x in …; do …; done    $VAR $(cmd) $?
   Lesson     tasks        show this lesson's tasks
              hint         reveal the next task's command
              submit X     answer a question

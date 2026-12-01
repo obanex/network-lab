@@ -1,12 +1,13 @@
-// Ops Knight · Learn Linux: 24 short lessons in six modules. Each lesson explains one idea, then gives
+// Ops Knight · Learn Linux: 36 short lessons in nine modules. Each lesson explains one idea, then gives
 // tasks that are checked against a simulated machine as you type. A task's `check` sees the machine (m),
 // the line you just ran, and its output; `answers` marks a question you answer with "submit ANSWER".
 (() => {
 const { G, M } = OpsTerm;
 const H = '/home/admin';
 const own = { owner: 'admin', group: 'admin' };
-const dir = (m, p, o = {}) => m.mkdir(p, { ...own, ...o });
-const put = (m, p, text, o = {}) => m.write(p, text, { ...own, ...o });
+// Folders the lesson creates under home belong to admin, parents included.
+const dir = (m, p, o = {}) => { const up = []; for (let x = OpsTerm.dirname(p); !m.node(x); x = OpsTerm.dirname(x)) up.unshift(x); up.forEach(x => m.mkdir(x, { ...own })); return m.mkdir(p, { ...own, ...o }); };
+const put = (m, p, text, o = {}) => { if (!m.node(OpsTerm.dirname(p))) dir(m, OpsTerm.dirname(p)); return m.write(p, text, { ...own, ...o }); };
 const isF = (m, p) => m.node(p)?.type === 'f';
 const isD = (m, p) => m.node(p)?.type === 'd';
 const L = s => (s.out || '').split('\n').filter(x => x !== '');
@@ -49,6 +50,9 @@ const MODULES = [
   { id: 'perm', name: 'Users and permissions', blurb: 'Who owns what, what rwx means, chmod, chown and sudo.' },
   { id: 'proc', name: 'Processes and services', blurb: 'See what is running, stop what misbehaves, manage services and read their logs.' },
   { id: 'sys', name: 'Around the system', blurb: 'Disk space, finding files, the network and scheduled jobs.' },
+  { id: 'shell', name: 'Shell skills', blurb: 'Wildcards, quoting, variables, aliases and exit codes: the habits that make the shell fast.' },
+  { id: 'admin', name: 'Admin toolkit', blurb: 'Install software, manage accounts, pack archives and use links like a working admin.' },
+  { id: 'script', name: 'Shell scripting', blurb: 'Turn commands into scripts: arguments, decisions, loops and a backup that runs itself.' },
 ];
 
 const LESSONS = [
@@ -457,6 +461,212 @@ const LESSONS = [
       { text: 'Check both jobs are installed.', show: 'crontab -l', check: s => cmd(s, /^crontab -l/) && /backup\.sh/.test(s.out) && /cleanup\.sh/.test(s.out) },
     ],
     recap: ['minute hour day month weekday, then the command.', 'Use full paths in cron jobs: cron does not know your folder.'] },
+
+  // ── 7 · Shell skills ─────────────────────────────────────────────────────
+  { id: 'globs', mod: 'shell', mins: 5, title: 'Wildcards, braces and quotes',
+    intro: [
+      'The shell rewrites your command before it runs. <b>Wildcards</b> match file names: <code>*</code> means any characters, <code>?</code> exactly one, <code>[12]</code> one of the listed characters. <code>ls *.txt</code> becomes <code>ls a.txt b.txt</code> before ls even starts.',
+      '<b>Braces</b> generate words: <code>mkdir -p site/{css,js,img}</code> makes three folders, and <code>{1..5}</code> counts from 1 to 5.',
+      '<b>Quotes</b> switch that off. Spaces split words, so a file called <code>my notes.txt</code> needs quotes. Double quotes still expand variables (<code>"$HOME"</code>); single quotes keep everything exactly as typed (<code>\'$HOME\'</code>).',
+    ],
+    setup(m) { dir(m, `${H}/photos`); for (const n of ['photo1.jpg', 'photo2.jpg', 'photo3.jpg', 'photo12.jpg', 'cover.png']) put(m, `${H}/photos/${n}`, '', { size: 1.8 * M }); put(m, `${H}/photos/list.txt`, 'holiday photos\n'); },
+    keys: [['ls photos/*.jpg', 'every .jpg'], ['ls photos/photo?.jpg', 'photo plus exactly one character'], ['ls photos/photo[12].jpg', 'photo1 or photo2'], ['mkdir -p site/{css,js,img}', 'three folders at once'], ['touch "my notes.txt"', 'a name with a space'], ["echo '$HOME' \"$HOME\"", 'literal, then expanded']],
+    tasks: [
+      { text: 'List only the <code>.jpg</code> files in <code>photos</code>.', show: 'ls photos/*.jpg', check: s => cmd(s, /^ls .*\*\.jpg/) && /photo12\.jpg/.test(s.out) && !/list\.txt|cover/.test(s.out) },
+      { text: 'List the photos with a one-digit number, so <code>photo12.jpg</code> is left out.', show: 'ls photos/photo?.jpg', check: s => cmd(s, /^ls .*photo(\?|\[)/) && /photo1\.jpg/.test(s.out) && /photo3\.jpg/.test(s.out) && !/photo12/.test(s.out) },
+      { text: 'Create <code>site/css</code>, <code>site/js</code> and <code>site/img</code> with one mkdir and braces.', show: 'mkdir -p site/{css,js,img}', check: s => cmd(s, /\{.*,.*\}/) && ['css', 'js', 'img'].every(d => isD(s.m, `${H}/site/${d}`)) },
+      { text: 'Create a file called <code>my notes.txt</code>, space included.', show: 'touch "my notes.txt"', check: s => isF(s.m, `${H}/my notes.txt`) },
+      { text: 'Print the literal text <code>$HOME</code>, not the path of your home folder.', show: "echo '$HOME'", check: s => s.out.trim() === '$HOME' },
+    ],
+    recap: ['<code>* ? [..]</code> match file names; <code>{a,b}</code> and <code>{1..5}</code> generate words.', 'Quote names with spaces. Double quotes expand <code>$VARS</code>, single quotes keep text exactly.'] },
+
+  { id: 'vars', mod: 'shell', mins: 5, title: 'Variables and the environment',
+    intro: [
+      'A <b>variable</b> stores a value: <code>CITY=Lagos</code>, with no spaces around <code>=</code> (with spaces, bash thinks CITY is a command). Read it with <code>$CITY</code>, inside double quotes when you use it: <code>echo "I live in $CITY"</code>.',
+      '<code>$(command)</code> captures a command’s output, so <code>TODAY=$(date +%F)</code> stores today’s date. You will see that in almost every backup script.',
+      'Plain variables stay inside your shell. <code>export</code> passes one on to the programs and scripts you start; those exported variables are the <b>environment</b>, which <code>env</code> lists. The most important one is <code>$PATH</code>, the folders searched for commands.',
+    ],
+    setup(m) { put(m, `${H}/show-env.sh`, '#!/bin/bash\n# Prints what a separate program can see\necho "The script sees GREETING=$GREETING"\n', { mode: 0o755 }); },
+    keys: [['CITY=Lagos', 'set a variable (no spaces)'], ['echo "I live in $CITY"', 'use it'], ['TODAY=$(date +%F)', 'store a command’s output'], ['export GREETING=hi', 'pass it on to programs'], ['env · echo $PATH', 'the environment · where commands are found']],
+    tasks: [
+      { text: 'Set <code>CITY</code> to the name of your city, then print it in a sentence with echo.', show: 'CITY=Lagos', check: s => !!s.m.vars.CITY && cmd(s, /^echo .*\$\{?CITY/) && s.out.includes(s.m.vars.CITY) },
+      { text: 'Store today’s date in <code>TODAY</code> using <code>$(date +%F)</code>, then print it.', show: 'TODAY=$(date +%F)', check: s => s.m.vars.TODAY === '2026-11-30' && cmd(s, /^echo .*\$\{?TODAY/) && /2026-11-30/.test(s.out) },
+      { text: 'Print your <code>PATH</code>.', show: 'echo $PATH', check: s => cmd(s, /\$\{?PATH/) && /\/usr\/bin/.test(s.out) },
+      { text: 'Set <code>GREETING=hi</code> (no export) and run <code>./show-env.sh</code>. The script can’t see it.', show: 'GREETING=hi', check: s => cmd(s, /show-env\.sh/) && /GREETING=\s*$/m.test(s.out) && !!s.m.vars.GREETING },
+      { text: 'Export it and run the script again.', show: 'export GREETING', check: s => cmd(s, /show-env\.sh/) && /GREETING=\S+/.test(s.out) },
+    ],
+    recap: ['<code>NAME=value</code> with no spaces; read it as <code>"$NAME"</code>.', '<code>$(command)</code> captures output; <code>export</code> hands a variable to the programs you start.'] },
+
+  { id: 'alias', mod: 'shell', mins: 4, title: 'Aliases and .bashrc',
+    intro: [
+      'An <b>alias</b> is a shortcut you define: <code>alias ll=\'ls -la\'</code> makes <code>ll</code> run <code>ls -la</code>. <code>alias</code> on its own lists them, and <code>unalias</code> removes one.',
+      'Aliases disappear when you log out. To keep one, add the same line to <code>~/.bashrc</code>, the file bash runs every time it starts. <code>source ~/.bashrc</code> reloads it in the shell you already have open.',
+    ],
+    setup(m) { put(m, `${H}/.bashrc`, '# ~/.bashrc: runs for every new shell\nexport EDITOR=nano\n'); },
+    keys: [["alias ll='ls -la'", 'make a shortcut'], ['alias', 'list your shortcuts'], ['unalias ll', 'remove one'], ["echo \"alias ll='ls -la'\" >> ~/.bashrc", 'keep it for next time'], ['source ~/.bashrc', 'reload the file now']],
+    tasks: [
+      { text: 'Try <code>ll</code>. On this machine it doesn’t exist yet.', show: 'll', check: s => cmd(s, /^ll\b/) && /command not found/.test(s.err) },
+      { text: 'Create <code>ll</code> as an alias for <code>ls -la</code>, then use it.', show: "alias ll='ls -la'", check: s => /\bls\b/.test(s.m.aliases.ll || '') && cmd(s, /^ll\b/) && /\.bashrc/.test(s.out) },
+      { text: 'Make it permanent: append the alias line to <code>~/.bashrc</code>.', show: "echo \"alias ll='ls -la'\" >> ~/.bashrc", check: s => /^\s*alias ll=/m.test(s.m.read(`${H}/.bashrc`) || '') },
+      { text: 'Add an alias <code>ports</code> for <code>ss -tln</code> to <code>~/.bashrc</code>, load it with <code>source</code>, and run <code>ports</code>.', show: "echo \"alias ports='ss -tln'\" >> ~/.bashrc", check: s => cmd(s, /^ports\b/) && /:22\b/.test(s.out) && /alias ports=/.test(s.m.read(`${H}/.bashrc`) || '') },
+      { text: 'List all your aliases.', show: 'alias', check: s => cmd(s, /^alias$/) && /ll=/.test(s.out) },
+    ],
+    recap: ['<code>alias NAME=\'COMMAND\'</code> makes a shortcut; <code>alias</code> lists them.', 'Put aliases in <code>~/.bashrc</code> to keep them; <code>source</code> it to reload.'] },
+
+  { id: 'exitcodes', mod: 'shell', mins: 5, title: 'Exit codes and chaining',
+    intro: [
+      'Every command finishes with an <b>exit code</b>: <code>0</code> means success, anything else means something went wrong. <code>$?</code> holds the code of the command that just ran.',
+      'You can chain commands on it. <code>a && b</code> runs b only if a succeeded; <code>a || b</code> runs b only if a failed; <code>a ; b</code> runs both whatever happens.',
+      '<code>grep -q</code> prints nothing and only sets the exit code, which makes it perfect for checks: <code>grep -q admin /etc/passwd && echo "admin exists"</code>.',
+    ],
+    keys: [['echo $?', 'exit code of the last command'], ['mkdir backup && cp notes.txt backup/', 'the second only if the first worked'], ['ls /nope || echo "not there"', 'the second only if the first failed'], ['grep -q WORD FILE', 'silent search: just the exit code'], ['cmd1 ; cmd2', 'both, whatever happens']],
+    tasks: [
+      { text: 'Run a command that fails, such as <code>ls /nope</code>, then print its exit code.', show: 'echo $?', check: s => cmd(s, /echo \$\?$/) && /^[1-9]\d*$/.test(L(s).pop() || '') },
+      { text: 'Now print the exit code of a command that worked.', show: 'echo $?', check: s => cmd(s, /echo \$\?$/) && (L(s).pop() || '') === '0' },
+      { text: 'In one line, make a <code>backup</code> folder and, only if that worked, copy <code>notes.txt</code> into it.', show: 'mkdir -p backup && cp notes.txt backup/', check: s => cmd(s, /&&/) && isF(s.m, `${H}/backup/notes.txt`) },
+      { text: 'Print <code>admin exists</code> only if <code>grep -q</code> finds admin in <code>/etc/passwd</code>.', show: 'grep -q admin /etc/passwd && echo "admin exists"', check: s => cmd(s, /grep -\w*q.*&&/) && /admin exists/.test(s.out) },
+      { text: 'Print <code>no such folder</code> when <code>cd /nowhere</code> fails, using <code>||</code>.', show: 'cd /nowhere || echo "no such folder"', check: s => cmd(s, /\|\|/) && /no such folder/i.test(s.out) },
+    ],
+    recap: ['0 means success; <code>$?</code> shows the last exit code.', '<code>&&</code> continues on success, <code>||</code> on failure. <code>grep -q</code> is the classic test.'] },
+
+  // ── 8 · Admin toolkit ────────────────────────────────────────────────────
+  { id: 'apt', mod: 'admin', mins: 5, title: 'Install software with apt',
+    intro: [
+      'Debian and Ubuntu install software with <b>apt</b>, from the distribution’s package repositories. Installing changes the system, so it needs sudo.',
+      '<code>sudo apt update</code> downloads the latest list of available packages. It installs nothing; it refreshes the catalogue, and you run it before installing. Then <code>sudo apt install NAME</code> installs a package (several names at once work too), and <code>apt search WORD</code> helps you find one.',
+      'When a command says “command not found”, the program usually just isn’t installed yet.',
+    ],
+    setup(m) { m.apt = { updated: false, installed: new Set(['curl', 'nano']) }; m.missing.add('htop'); m.missing.add('tree'); },
+    keys: [['sudo apt update', 'refresh the package lists'], ['apt search WORD', 'find a package'], ['apt show NAME', 'details about one'], ['sudo apt install NAME', 'install it'], ['sudo apt remove NAME', 'uninstall it']],
+    tasks: [
+      { text: 'Try to run <code>htop</code>.', show: 'htop', check: s => cmd(s, /^htop\b/) && /command not found/.test(s.err) },
+      { text: 'Refresh the package lists.', show: 'sudo apt update', check: s => s.m.apt.updated },
+      { text: 'Install htop, then run it.', show: 'sudo apt install htop', check: s => s.m.apt.installed.has('htop') && cmd(s, /^htop\b/) && /PID/.test(s.out) },
+      { text: 'Search the packages for one with “cow” in it.', show: 'apt search cow', check: s => cmd(s, /^(sudo )?apt(-cache)? search/) && /cowsay/.test(s.out) },
+      { text: 'Install <code>cowsay</code> and make the cow say <code>hello</code>.', show: 'sudo apt install cowsay', check: s => /< hello >/.test(s.out) },
+    ],
+    recap: ['<code>sudo apt update</code>, then <code>sudo apt install NAME</code>.', '“command not found” often just means “not installed”.'] },
+
+  { id: 'accounts', mod: 'admin', mins: 6, title: 'Manage users and groups',
+    intro: [
+      '<code>sudo useradd -m -s /bin/bash NAME</code> creates an account: <code>-m</code> makes its home folder and <code>-s</code> sets its login shell. Debian’s friendlier <code>adduser NAME</code> does the same and asks for a password; <code>sudo passwd NAME</code> sets one later.',
+      'Groups give several people the same access. <code>sudo groupadd NAME</code> creates a group, and <code>sudo usermod -aG GROUP USER</code> adds someone to it. The <code>-a</code> (append) matters: without it, <code>-G</code> <b>replaces</b> all of that user’s other groups.',
+      'When someone leaves, <code>sudo userdel -r NAME</code> removes the account and its home folder.',
+    ],
+    setup(m) { m.users.temp = { uid: 1001, groups: ['temp'], home: '/home/temp', shell: '/bin/bash' }; m.mkdir('/home/temp', { owner: 'temp', group: 'temp', mode: 0o750 }); m.write('/home/temp/.bashrc', '# ~/.bashrc\n', { owner: 'temp', group: 'temp' }); m.write('/etc/group', m.groupFile()); },
+    keys: [['sudo useradd -m -s /bin/bash bob', 'new account with a home folder'], ['sudo groupadd developers', 'new group'], ['sudo usermod -aG developers bob', 'add to a group (keep the others)'], ['id bob · getent group developers', 'check membership'], ['sudo userdel -r temp', 'remove an account and its home']],
+    tasks: [
+      { text: 'Create an account <code>bob</code> with a home folder and bash as its shell.', show: 'sudo useradd -m -s /bin/bash bob', check: s => s.m.users.bob?.shell === '/bin/bash' && isD(s.m, '/home/bob') },
+      { text: 'Create a group called <code>developers</code>.', show: 'sudo groupadd developers', check: s => s.m.groupExists('developers') },
+      { text: 'Add bob to developers, keeping his other groups.', show: 'sudo usermod -aG developers bob', check: s => (s.m.users.bob?.groups || []).includes('developers') && s.m.users.bob.groups[0] === 'bob' },
+      { text: 'Check bob’s groups.', show: 'id bob', check: s => cmd(s, /^(id|groups) bob\b/) && /developers/.test(s.out) },
+      { text: 'Remove the old <code>temp</code> account and its home folder.', show: 'sudo userdel -r temp', check: s => !s.m.users.temp && !s.m.node('/home/temp') },
+    ],
+    recap: ['<code>useradd -m -s /bin/bash</code> to create, <code>userdel -r</code> to remove.', 'Always <code>usermod -aG</code>: forgetting <code>-a</code> silently drops the user’s other groups.'] },
+
+  { id: 'archives', mod: 'admin', mins: 5, title: 'Archives with tar and gzip',
+    intro: [
+      '<code>tar</code> packs many files into one archive: the usual way to back up or move a folder. The letters say what to do: <b>c</b>reate, e<b>x</b>tract or lis<b>t</b>; <b>z</b> compresses with gzip; <b>f</b> names the archive file; <b>v</b> lists each file as it goes.',
+      'So <code>tar -czf site.tar.gz website</code> packs the website folder, <code>tar -tzf site.tar.gz</code> lists what is inside, and <code>tar -xzf site.tar.gz -C restore</code> unpacks it into <code>restore</code>.',
+      '<code>gzip FILE</code> compresses one file into <code>FILE.gz</code>, which is handy for old logs (compare the sizes with <code>ls -lh</code>). <code>zcat</code> reads it without unpacking, and <code>gunzip</code> restores it.',
+    ],
+    setup(m) { dir(m, `${H}/website/css`); put(m, `${H}/website/index.html`, '<h1>Penguin Bakery</h1>\n'); put(m, `${H}/website/about.html`, '<p>Fresh bread since 2009.</p>\n'); put(m, `${H}/website/css/style.css`, 'body { font-family: sans-serif; }\n'); put(m, `${H}/big.log`, SERVER_LOG.join('\n') + '\n', { size: 48 * M }); },
+    keys: [['tar -czf site.tar.gz website', 'create a compressed archive'], ['tar -tzf site.tar.gz', 'list what is inside'], ['tar -xzf site.tar.gz -C restore', 'unpack into a folder'], ['gzip big.log', 'compress one file'], ['zcat big.log.gz | tail', 'read it without unpacking']],
+    tasks: [
+      { text: 'Pack the <code>website</code> folder into <code>site.tar.gz</code>.', show: 'tar -czf site.tar.gz website', check: s => { const n = s.m.node(`${H}/site.tar.gz`); return !!n?.gz && n.tar.some(e => e.name === 'website/index.html'); } },
+      { text: 'List the archive’s contents without unpacking it.', show: 'tar -tzf site.tar.gz', check: s => cmd(s, /^tar -?\w*t/) && /website\/css\/style\.css/.test(s.out) },
+      { text: 'Unpack it into a new folder called <code>restore</code>.', show: 'mkdir restore && tar -xzf site.tar.gz -C restore', check: s => isF(s.m, `${H}/restore/website/index.html`) },
+      { text: 'Compress <code>big.log</code> with gzip.', show: 'gzip big.log', check: s => isF(s.m, `${H}/big.log.gz`) && !s.m.node(`${H}/big.log`) },
+      { text: 'Show the last 3 lines of the compressed log without unpacking it.', show: 'zcat big.log.gz | tail -n 3', check: s => cmd(s, /zcat/) && sameLines(s, SERVER_LOG.slice(-3)) },
+    ],
+    recap: ['<code>tar -czf</code> to pack, <code>-tzf</code> to look, <code>-xzf</code> to unpack.', '<code>gzip</code> and <code>zcat</code> for single files such as old logs.'] },
+
+  { id: 'links', mod: 'admin', mins: 5, title: 'Symbolic links',
+    intro: [
+      'A <b>symbolic link</b> is a signpost: a tiny file that points to another path. Open the link and you get the target. <code>ln -s TARGET LINKNAME</code> makes one, and <code>ls -l</code> shows it as <code>current -> releases/v2</code>.',
+      'Admins use links everywhere. A <code>current</code> link can point at the live release, so switching versions just means moving the link. On Debian, nginx serves the sites linked into <code>/etc/nginx/sites-enabled/</code> from <code>sites-available/</code>: you enable a site by creating a link and disable it by deleting one.',
+      'Deleting a link (<code>rm current</code>) removes only the signpost, never the target.',
+    ],
+    setup(m) {
+      for (const v of ['1', '2']) { dir(m, `${H}/releases/v${v}`); put(m, `${H}/releases/v${v}/VERSION`, `${v}.0\n`); }
+      m.write('/etc/nginx/sites-available/blog', 'server { listen 80; server_name blog.example; }\n'); m.write('/etc/nginx/sites-available/shop', 'server { listen 80; server_name shop.example; }\n');
+      m.mkdir('/etc/nginx/sites-enabled'); m.fs.set('/etc/nginx/sites-enabled/shop', { type: 'l', target: '/etc/nginx/sites-available/shop', mode: 0o777, owner: 'root', group: 'root' });
+    },
+    keys: [['ln -s releases/v2 current', 'make a link called current'], ['ls -l', 'links show as name -> target'], ['readlink current', 'where a link points'], ['sudo ln -s /etc/nginx/sites-available/blog /etc/nginx/sites-enabled/', 'enable a site'], ['rm current', 'remove the link only']],
+    tasks: [
+      { text: 'Create a link <code>current</code> in your home folder that points to <code>releases/v2</code>.', show: 'ln -s releases/v2 current', check: s => s.m.node(`${H}/current`)?.type === 'l' && s.m.abs(`${H}/current`) === `${H}/releases/v2` },
+      { text: 'Look at it with <code>ls -l</code>.', show: 'ls -l', check: s => cmd(s, /^ls -\w*l/) && /current -> /.test(s.out) },
+      { text: 'Read <code>current/VERSION</code> through the link.', show: 'cat current/VERSION', check: s => cmd(s, /current/) && s.out.trim() === '2.0' },
+      { text: 'Enable the <code>blog</code> site: link it into <code>/etc/nginx/sites-enabled/</code>.', show: 'sudo ln -s /etc/nginx/sites-available/blog /etc/nginx/sites-enabled/', check: s => s.m.node('/etc/nginx/sites-enabled/blog')?.type === 'l' && s.m.abs('/etc/nginx/sites-enabled/blog') === '/etc/nginx/sites-available/blog' },
+      { text: 'Delete the <code>current</code> link, and check that <code>releases/v2</code> is still there.', show: 'rm current', check: s => cmd(s, /^(rm|unlink) .*current/) && !s.m.node(`${H}/current`) && isF(s.m, `${H}/releases/v2/VERSION`) },
+    ],
+    recap: ['<code>ln -s TARGET NAME</code>; <code>ls -l</code> shows the arrow.', 'Removing a link never touches the file or folder it points to.'] },
+
+  // ── 9 · Shell scripting ──────────────────────────────────────────────────
+  { id: 'script', mod: 'script', mins: 6, title: 'Your first script',
+    intro: [
+      'A script is a file of commands that runs from top to bottom. The first line, <code>#!/bin/bash</code> (the “shebang”), says which program runs it. Lines starting with <code>#</code> are comments.',
+      'Scripts take <b>arguments</b>. In <code>./greet.sh Sam</code>, the script sees <code>Sam</code> as <code>$1</code>, a second word as <code>$2</code>, and how many there were as <code>$#</code>.',
+      'A script runs in its own child shell, so its variables and any <code>cd</code> vanish when it ends. Run it as <code>./greet.sh</code> once it is executable, or as <code>bash greet.sh</code> without that.',
+    ],
+    keys: [['nano greet.sh', 'write the script'], ['#!/bin/bash', 'always the first line'], ['echo "Hello, $1!"', 'use the first argument'], ['chmod +x greet.sh', 'make it executable'], ['./greet.sh Sam', 'run it with an argument']],
+    tasks: [
+      { text: 'Create <code>greet.sh</code> with nano, containing these two lines:<pre class="lx-code">#!/bin/bash\necho "Hello, $1!"</pre>', show: 'nano greet.sh', check: s => { const t = s.m.read(`${H}/greet.sh`) || ''; return /^#!\/bin\/(ba)?sh/.test(t) && /echo .*\$\{?1/.test(t); } },
+      { text: 'Make it executable.', show: 'chmod +x greet.sh', check: s => !!(s.m.node(`${H}/greet.sh`)?.mode & 0o100) },
+      { text: 'Run it with your name as the argument.', show: './greet.sh Sam', check: s => cmd(s, /greet\.sh \S+/) && /Hello, [^!\s]+!/.test(s.out) },
+      { text: 'Add a line that prints today’s date using <code>$(date +%F)</code>, save, and run it again.', show: 'nano greet.sh', check: s => cmd(s, /greet\.sh/) && /2026-11-30/.test(s.out) },
+      { text: 'Add <code>echo "You gave $# arguments"</code>, then run it with two names.', show: './greet.sh Sam Alex', check: s => cmd(s, /greet\.sh \S+ \S+/) && /\b2 arguments/.test(s.out) },
+    ],
+    recap: ['Start with <code>#!/bin/bash</code>, <code>chmod +x</code>, run with <code>./</code>.', '<code>$1 $2</code> are the arguments and <code>$#</code> is how many.'] },
+
+  { id: 'if', mod: 'script', mins: 6, title: 'Making decisions with if',
+    intro: [
+      '<code>[ ... ]</code> is a test that succeeds or fails. <code>[ -f FILE ]</code> is true for a file, <code>-d</code> for a folder, <code>-e</code> for anything that exists. <code>[ "$a" = "$b" ]</code> compares text, and <code>-eq -lt -gt</code> compare numbers. The spaces inside the brackets are required.',
+      '<code>if</code> runs a block only when its test succeeds, and ends with <code>fi</code> (if backwards):<pre class="lx-code">#!/bin/bash\nif [ -f "$1" ]; then\n  echo "$1 exists"\nelse\n  echo "$1 is missing"\nfi</pre>',
+      'On the command line you can write the same on one line, with semicolons: <code>if [ -d /var/log ]; then echo yes; fi</code>.',
+    ],
+    keys: [['[ -f FILE ] · [ -d DIR ]', 'is it a file · a folder?'], ['[ "$a" = "$b" ]', 'same text?'], ['[ $n -gt 5 ]', 'number comparison'], ['if TEST; then …; else …; fi', 'the shape of an if'], ['[ -f x ] && echo yes', 'a quick one-line test']],
+    tasks: [
+      { text: 'Print <code>yes</code> only if <code>/etc/hostname</code> is a file, with <code>[ -f … ] &&</code>.', show: '[ -f /etc/hostname ] && echo yes', check: s => cmd(s, /(\[ -f |test -f ).*&&/) && /yes/.test(s.out) },
+      { text: 'Write a one-line if that prints <code>logs are here</code> when <code>/var/log</code> is a folder.', show: 'if [ -d /var/log ]; then echo "logs are here"; fi', check: s => cmd(s, /^if /) && /logs are here/.test(s.out) },
+      { text: 'Create <code>check.sh</code> with the if/else script above, and make it executable.', show: 'nano check.sh', check: s => { const n = s.m.node(`${H}/check.sh`), t = n?.content || ''; return /\bif\b/.test(t) && /\bfi\b/.test(t) && /\$\{?1/.test(t) && !!(n.mode & 0o100); } },
+      { text: 'Run it on a file that exists.', show: './check.sh /etc/hostname', check: s => cmd(s, /check\.sh \S/) && /exists/.test(s.out) && !/missing/.test(s.out) },
+      { text: 'Run it on a path that doesn’t exist.', show: './check.sh /nope', check: s => cmd(s, /check\.sh \S/) && /missing/.test(s.out) },
+    ],
+    recap: ['<code>[ -f ]</code>, <code>[ -d ]</code>, <code>=</code> and <code>-gt</code> cover most tests; keep the spaces.', '<code>if …; then …; else …; fi</code>, in a script or on one line.'] },
+
+  { id: 'loops', mod: 'script', mins: 5, title: 'Repeat with for loops',
+    intro: [
+      'A <code>for</code> loop runs the same commands once for each item in a list:<pre class="lx-code">for f in reports/*.txt; do\n  echo "Found $f"\ndone</pre>The variable (<code>f</code>) takes each value in turn. The list can be plain words, <code>{1..5}</code>, a wildcard, or <code>$(command)</code>.',
+      'Loops are for chores: back up every report, create a folder per team, check every server. Quote <code>"$f"</code> so names with spaces survive.',
+      '<code>while</code> loops repeat as long as a test succeeds: the same idea, with a condition instead of a list.',
+    ],
+    setup(m) { dir(m, `${H}/reports`); for (const n of ['jan', 'feb', 'mar']) put(m, `${H}/reports/${n}.txt`, `Sales report: ${n}\n`); put(m, `${H}/reports/summary.md`, '# Q1\n'); },
+    keys: [['for i in {1..5}; do echo $i; done', 'count'], ['for f in reports/*.txt; do echo "$f"; done', 'every matching file'], ['for f in *.txt; do cp "$f" "$f.bak"; done', 'do something to each'], ['for t in red blue; do mkdir "team-$t"; done', 'one per word']],
+    tasks: [
+      { text: 'Print the numbers 1 to 5 with a for loop.', show: 'for i in {1..5}; do echo $i; done', check: s => cmd(s, /\bfor /) && sameLines(s, ['1', '2', '3', '4', '5']) },
+      { text: 'Print the name of every <code>.txt</code> file in <code>reports</code>.', show: 'for f in reports/*.txt; do echo "$f"; done', check: s => cmd(s, /\bfor /) && L(s).length === 3 && L(s).every(x => /(jan|feb|mar)\.txt$/.test(x)) },
+      { text: 'Back up each report: copy every <code>.txt</code> in reports to the same name plus <code>.bak</code>.', show: 'for f in reports/*.txt; do cp "$f" "$f.bak"; done', check: s => cmd(s, /\bfor /) && ['jan', 'feb', 'mar'].every(n => isF(s.m, `${H}/reports/${n}.txt.bak`)) },
+      { text: 'Create folders <code>team-red</code>, <code>team-blue</code> and <code>team-green</code> in your home folder with one loop.', show: 'for t in red blue green; do mkdir "team-$t"; done', check: s => cmd(s, /\bfor /) && ['red', 'blue', 'green'].every(t => isD(s.m, `${H}/team-${t}`)) },
+    ],
+    recap: ['<code>for x in LIST; do …; done</code> repeats for every item.', 'Wildcards and <code>{1..N}</code> make great lists; quote <code>"$x"</code>.'] },
+
+  { id: 'automate', mod: 'script', mins: 7, title: 'Automate a backup',
+    intro: [
+      'Time to put it together: a script that backs up the website into an archive named with today’s date, and cron to run it every night.',
+      'In <code>tar -czf … -C /home/admin website</code>, <code>-C</code> means “go to /home/admin first”, so the archive holds <code>website/…</code> rather than the whole path. Use full paths everywhere: cron starts scripts from a different folder, with a bare environment.',
+      'The script:<pre class="lx-code">#!/bin/bash\nSTAMP=$(date +%F)\ntar -czf /home/admin/backups/site-$STAMP.tar.gz -C /home/admin website\necho "Backup written: site-$STAMP.tar.gz"</pre>',
+    ],
+    setup(m) { dir(m, `${H}/website`); put(m, `${H}/website/index.html`, '<h1>Penguin Bakery</h1>\n'); put(m, `${H}/website/menu.html`, '<ul><li>Sourdough</li></ul>\n'); dir(m, `${H}/backups`); },
+    keys: [['nano backup.sh', 'write the script'], ['STAMP=$(date +%F)', 'today, as 2026-11-30'], ['chmod +x backup.sh && ./backup.sh', 'make it runnable and test it'], ['tar -tzf backups/site-….tar.gz', 'check the result'], ['0 1 * * * /home/admin/backup.sh', 'every night at 01:00']],
+    tasks: [
+      { text: 'Create <code>backup.sh</code> with the script above.', show: 'nano backup.sh', check: s => { const t = s.m.read(`${H}/backup.sh`) || ''; return /^#!\/bin\/(ba)?sh/.test(t) && /\btar\b.*-\w*c/.test(t) && /date/.test(t); } },
+      { text: 'Make it executable and run it.', show: 'chmod +x backup.sh && ./backup.sh', check: s => isF(s.m, `${H}/backups/site-2026-11-30.tar.gz`) },
+      { text: 'Check that the new archive holds the website.', show: 'tar -tzf backups/site-2026-11-30.tar.gz', check: s => cmd(s, /^tar -?\w*t/) && /website\/index\.html/.test(s.out) },
+      { text: 'Schedule it with crontab to run every night at 01:00.', show: 'crontab -e', check: s => /^\s*0\s+0?1\s+\*\s+\*\s+\*\s+\/home\/admin\/backup\.sh\s*$/m.test(s.m.crontabs.admin || '') },
+      { text: 'Tonight’s run happens after midnight, on 1 December 2026. What file name will it write?', answers: ['site-2026-12-01.tar.gz', '/home/admin/backups/site-2026-12-01.tar.gz', 'backups/site-2026-12-01.tar.gz'] },
+    ],
+    recap: ['Dated names come from <code>$(date +%F)</code>; full paths keep cron happy.', 'Write it, test it by hand, check the output, then schedule it.'] },
 ];
 
 const CHEATS = [
@@ -467,6 +677,9 @@ const CHEATS = [
   ['Users and permissions', [['id · groups', 'who am I'], ['ls -l', 'rwx for owner, group, others'], ['chmod 644 · 600 · 755', 'normal · private · runnable'], ['chown -R u:g DIR', 'change owner'], ['sudo CMD', 'one command as root']]],
   ['Processes and services', [['ps aux | grep X', 'find a process'], ['top', 'busiest first'], ['kill PID · pkill NAME', 'stop it'], ['systemctl status|start|enable X', 'services'], ['journalctl -u X', 'service logs']]],
   ['System', [['df -h · du -sh DIR', 'disk free · folder size'], ['ip a · ip route', 'addresses · gateway'], ['ping · nslookup', 'reachable? · DNS'], ['ss -tln', 'listening ports'], ['crontab -l · -e', 'scheduled jobs']]],
+  ['Shell skills', [['* ? [ab] · {a,b} · {1..5}', 'globs · braces'], ["'…' vs \"…\"", 'literal vs expanded'], ['NAME=value · "$NAME"', 'set · use a variable'], ['$(cmd) · export NAME', 'capture output · pass to programs'], ["alias ll='ls -la'", 'shortcut (keep it in ~/.bashrc)'], ['$? · a && b · a || b', 'exit code · on success · on failure']]],
+  ['Admin toolkit', [['sudo apt update · install X', 'install software'], ['sudo useradd -m -s /bin/bash U', 'new account'], ['usermod -aG G U · userdel -r U', 'add to group · remove account'], ['tar -czf a.tar.gz DIR · -tzf · -xzf', 'pack · list · unpack'], ['gzip F · zcat F.gz', 'compress · read compressed'], ['ln -s TARGET NAME', 'symbolic link']]],
+  ['Scripting', [['#!/bin/bash', 'first line of every script'], ['$1 $2 · $#', 'arguments · how many'], ['if [ -f X ]; then …; fi', 'decisions'], ['for x in LIST; do …; done', 'loops'], ['chmod +x s.sh · ./s.sh', 'make runnable · run']]],
 ];
 
 LESSONS.forEach((l, i) => { l.n = i + 1; l.modIndex = MODULES.findIndex(m => m.id === l.mod); l.no = `${l.modIndex + 1}.${LESSONS.filter((x, j) => j <= i && x.mod === l.mod).length}`; });

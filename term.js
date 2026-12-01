@@ -49,18 +49,32 @@ class Machine {
     };
     this.syslog = []; this.lastLog = []; this.sessions = [];
     this.history = []; this.answers = {}; this.flags = {}; this.minute = 0;
+    // Shell state: variables (and which are exported), aliases, the last exit code, script arguments,
+    // programs not installed yet (apt installs them), groups that have no members yet, and the package cache.
+    this.vars = {}; this.exported = new Set(); this.aliases = {}; this.lastCode = 0; this.argv = [];
+    this.missing = new Set(['cowsay']); this.extraGroups = new Set(); this.apt = null;
     this.ui = null; this.onTick = null; this.http = null; this.remote = null;
     this.baseSystem();
   }
   // Paths
-  abs(p) {
+  abs(p, nofollow, depth = 0) {
     if (!p) return this.cwd;
     const home = this.users[this.who()]?.home || '/';
     if (p === '~' || p.startsWith('~/')) p = home + p.slice(1);
     if (!p.startsWith('/')) p = (this.cwd === '/' ? '' : this.cwd) + '/' + p;
     const out = [];
     for (const part of p.split('/')) { if (!part || part === '.') continue; if (part === '..') out.pop(); else out.push(part); }
-    return '/' + out.join('/');
+    // Follow symbolic links on the way, and at the end too unless `nofollow` (rm and ls -l act on the link itself).
+    let res = '';
+    for (let i = 0; i < out.length; i++) {
+      const next = res + '/' + out[i], n = this.fs.get(next);
+      if (n?.type === 'l' && depth < 16 && !(nofollow && i === out.length - 1)) {
+        const t = n.target.startsWith('/') ? n.target : res + '/' + n.target, rest = out.slice(i + 1).join('/');
+        return this.abs(t + (rest ? '/' + rest : ''), nofollow, depth + 1);
+      }
+      res = next;
+    }
+    return res || '/';
   }
   who() { return this.root ? 'root' : this.user; }
   node(p) { return this.fs.get(p); }
@@ -199,19 +213,30 @@ class Machine {
     return rules.length ? `User ${u} may run the following commands on ${this.hostname}:\n${rules.join('\n')}\n` : `User ${u} is not allowed to run sudo on ${this.hostname}.\n`;
   }
   passwd() { return Object.entries(this.users).map(([u, v]) => `${u}:x:${v.uid}:${v.uid}::${v.home}:${v.shell}`).join('\n') + '\n'; }
+  allGroups() { const g = new Map(); for (const [u, v] of Object.entries(this.users)) v.groups.forEach((x, i) => { if (!g.has(x)) g.set(x, { gid: i === 0 && x === u ? v.uid : null, members: [] }); if (i > 0 || x !== u) g.get(x).members.push(u); }); for (const x of this.extraGroups) if (!g.has(x)) g.set(x, { gid: null, members: [] }); let n = 1100; for (const v of g.values()) if (v.gid == null) v.gid = n++; return g; }
+  groupExists(x) { return this.allGroups().has(x); }
+  groupFile() { return [...this.allGroups()].map(([x, v]) => `${x}:x:${v.gid}:${v.members.join(',')}`).join('\n') + '\n'; }
 }
 const dirname = p => p.replace(/\/[^/]*$/, '') || '/';
 const basename = p => p.replace(/.*\//, '');
 
 // ── Parsing ─────────────────────────────────────────────────────────────────
+const closeParen = (s, i) => { let d = 0, q = null; for (let j = i; j < s.length; j++) { const c = s[j]; if (q) { if (c === q) q = null; continue; } if (c === '"' || c === "'") { q = c; continue; } if (c === '(') d++; else if (c === ')' && --d === 0) return j; } return s.length - 1; };
 function tokenize(line, raw) {
-  const toks = []; let cur = null, q = null, quoted = false;
-  const push = () => { if (cur !== null) toks.push({ t: 'w', v: cur, q: quoted }); cur = null; quoted = false; };
+  const toks = []; let cur = null, q = null, quoted = false, parts = null;
+  const add = (ch, lit) => { cur = (cur ?? '') + ch; parts ??= []; const lp = parts[parts.length - 1]; if (lp && lp.sq === lit) lp.s += ch; else parts.push({ s: ch, sq: lit }); };
+  const push = () => { if (cur !== null) toks.push({ t: 'w', v: cur, q: quoted, parts: parts || [] }); cur = null; quoted = false; parts = null; };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
-    if (q) { if (c === q) { q = null; } else if (c === '\\' && q === '"' && i + 1 < line.length) { cur += line[++i]; } else cur += c; continue; }
-    if (c === '"' || c === "'") { q = c; cur ??= ''; quoted = true; continue; }
-    if (c === '\\' && !raw && i + 1 < line.length) { cur = (cur ?? '') + line[++i]; continue; }
+    if (q) {
+      if (c === q) { q = null; continue; }
+      if (c === '\\' && q === '"' && i + 1 < line.length) { add(line[++i], true); continue; }
+      if (q === '"' && c === '$' && line[i + 1] === '(' && !raw) { const j = closeParen(line, i + 1); add(line.slice(i, j + 1), false); i = j; continue; }
+      add(c, q === "'"); continue;
+    }
+    if (c === '"' || c === "'") { q = c; cur ??= ''; parts ??= []; quoted = true; continue; }
+    if (c === '\\' && !raw && i + 1 < line.length) { add(line[++i], true); continue; }
+    if (c === '$' && line[i + 1] === '(' && !raw) { const j = closeParen(line, i + 1); add(line.slice(i, j + 1), false); i = j; continue; }
     if (/\s/.test(c)) { push(); continue; }
     const two = line.slice(i, i + 2), four = line.slice(i, i + 4);
     if (four === '2>&1') { push(); i += 3; continue; }
@@ -219,7 +244,7 @@ function tokenize(line, raw) {
     if (two === '&&' || two === '||' || two === '>>') { push(); toks.push({ t: 'op', v: two }); i++; continue; }
     if (c === '|' || c === ';' || c === '>' || c === '<') { push(); toks.push({ t: 'op', v: c }); continue; }
     if (c === '#' && cur === null) break;
-    cur = (cur ?? '') + c;
+    add(c, false);
   }
   if (q) return { err: 'unexpected EOF while looking for matching quote' };
   push();
@@ -236,21 +261,36 @@ function parse(line, raw) {
     if (k.t === 'w') { cmd.args.push(k); continue; }
     if (k.v === '|') endCmd();
     else if (k.v === ';' || k.v === '&&' || k.v === '||') endPipe(k.v);
-    else if (k.v === '>' || k.v === '>>') { cmd.out = t[++i]?.v; cmd.append = k.v === '>>'; if (!cmd.out) return { err: 'syntax error near unexpected token `newline\'' }; }
+    else if (k.v === '>' || k.v === '>>') { cmd.outTok = t[i + 1]; cmd.out = t[++i]?.v; cmd.append = k.v === '>>'; if (!cmd.out) return { err: 'syntax error near unexpected token `newline\'' }; }
     else if (k.v === '2>') { const tgt = t[++i]?.v; if (tgt === '/dev/null') cmd.errNull = true; }
-    else if (k.v === '<') cmd.inp = t[++i]?.v;
+    else if (k.v === '<') { cmd.inpTok = t[i + 1]; cmd.inp = t[++i]?.v; }
   }
   endPipe(';');
   return { seq };
 }
+const globRe = pat => { let r = ''; for (let i = 0; i < pat.length; i++) { const c = pat[i]; if (c === '*') r += '.*'; else if (c === '?') r += '.'; else if (c === '[' && pat.indexOf(']', i + 2) > 0) { const j = pat.indexOf(']', i + 2); r += '[' + pat.slice(i + 1, j).replace(/^!/, '^').replace(/\\/g, '\\\\') + ']'; i = j; } else r += c.replace(/[.+^${}()|[\]\\]/g, '\\$&'); } return new RegExp('^' + r + '$'); };
 function glob(m, w) {
-  if (w.q || !/[*?]/.test(w.v)) return [w.v];
+  if (w.q || !/[*?]|\[[^\]]+\]/.test(w.v)) return [w.v];
   const p = m.abs(w.v), dir = dirname(p), pat = basename(p);
-  const re = new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+  const re = globRe(pat);
   const hits = m.children(dir).filter(k => re.test(basename(k)) && (pat.startsWith('.') || !basename(k).startsWith('.')));
   if (!hits.length) return [w.v];
   const rel = !w.v.startsWith('/') && !w.v.startsWith('~');
   return hits.map(h => rel ? (dirname(w.v) === '.' || !w.v.includes('/') ? basename(h) : w.v.replace(/[^/]*$/, basename(h))) : h);
+}
+// Brace expansion: a{b,c}d → abd acd, and {1..5}.
+function braces(s) {
+  const i = s.indexOf('{'); if (i < 0) return [s];
+  let d = 0, j = -1; for (let k = i; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}' && --d === 0) { j = k; break; } }
+  if (j < 0) return [s];
+  const inner = s.slice(i + 1, j), pre = s.slice(0, i), post = s.slice(j + 1);
+  const rn = /^(-?\d+)\.\.(-?\d+)$/.exec(inner), rl = /^([a-z])\.\.([a-z])$/.exec(inner);
+  let items = null;
+  if (rn) { const a = +rn[1], b = +rn[2], st = a <= b ? 1 : -1; items = []; for (let x = a; st > 0 ? x <= b : x >= b; x += st) { items.push(String(x)); if (items.length > 200) break; } }
+  else if (rl) { const a = rl[1].charCodeAt(0), b = rl[2].charCodeAt(0), st = a <= b ? 1 : -1; items = []; for (let x = a; st > 0 ? x <= b : x >= b; x += st) items.push(String.fromCharCode(x)); }
+  else { const parts = []; let dd = 0, cur = ''; for (const ch of inner) { if (ch === '{') dd++; if (ch === '}') dd--; if (ch === ',' && dd === 0) { parts.push(cur); cur = ''; } else cur += ch; } parts.push(cur); if (parts.length > 1) items = parts; }
+  if (!items) return braces(post).map(x => pre + '{' + inner + '}' + x);
+  return items.flatMap(it => braces(pre + it + post));
 }
 
 // ── Commands ────────────────────────────────────────────────────────────────
@@ -299,8 +339,10 @@ def('ls', (c, args) => {
   const { f, rest } = flagsOf(args);
   const targets = rest.length ? rest : ['.'];
   const out = [], err = [];
-  const longLine = (p, name) => { const n = c.m.node(p); const sz = n.type === 'd' ? 4096 : c.m.size(p); return `${modeStr(n.type === 'd', n.mode)}${n.mode & 0o1000 ? '' : ''} 1 ${pad(n.owner, 8)} ${pad(n.group, 8)} ${pad(f.has('h') ? human(sz, false) : sz, f.has('h') ? 5 : 11, true)} ${dateStr} ${name}`; };
+  const longLine = (p, name) => { const n = c.m.node(p); if (n.type === 'l') return `lrwxrwxrwx 1 ${pad(n.owner, 8)} ${pad(n.group, 8)} ${pad(n.target.length, f.has('h') ? 5 : 11, true)} ${dateStr} ${name.replace(/\/$/, '')} -> ${n.target}`; const sz = n.type === 'd' ? 4096 : c.m.size(p); return `${modeStr(n.type === 'd', n.mode)}${n.mode & 0o1000 ? '' : ''} 1 ${pad(n.owner, 8)} ${pad(n.group, 8)} ${pad(f.has('h') ? human(sz, false) : sz, f.has('h') ? 5 : 11, true)} ${dateStr} ${name}`; };
   for (const t of targets) {
+    const la = c.m.abs(t, true);
+    if (c.m.node(la)?.type === 'l' && f.has('l') && !t.endsWith('/')) { out.push(longLine(la, t)); continue; }
     const a = c.m.abs(t), n = c.m.node(a);
     if (!n) { err.push(`ls: cannot access '${t}': No such file or directory`); continue; }
     if (n.type === 'f') { out.push(f.has('l') ? longLine(a, t) : t); continue; }
@@ -359,8 +401,9 @@ def(['grep', 'egrep'], (c, args, stdin) => {
     else if (f.has('l')) { if (cnt) out.push(s.name); }
     else hits.forEach(h => out.push((multi && !f.has('h') ? s.name + ':' : '') + h));
   }
+  if (f.has('q')) return R('', err.join('\n'), any ? 0 : 1);
   return R(join(out), err.join('\n'), any ? 0 : 1);
-}, 'search text (-i -v -c -n -r -o -E)');
+}, 'search text (-i -v -c -n -r -o -E -q)');
 def('wc', (c, args, stdin) => {
   const { f, rest } = flagsOf(args);
   const one = (t, name) => { const l = lines(t).length, w = (t.match(/\S+/g) || []).length, b = t.length; return (f.has('l') ? [l] : f.has('w') ? [w] : f.has('c') ? [b] : [l, w, b]).map(x => pad(x, f.size ? 1 : 7, true)).join(' ') + (name ? ' ' + name : ''); };
@@ -425,12 +468,13 @@ def('sed', (c, args, stdin) => {
   }
   return R(out);
 }, "replace text: sed -i 's/old/new/' file");
-const envOf = c => { const u = c.m.who(); return { USER: u, LOGNAME: u, HOME: c.m.users[u]?.home || '/', PWD: c.m.cwd, SHELL: '/bin/bash', HOSTNAME: c.m.hostname, PATH: '/usr/local/bin:/usr/bin:/bin', LANG: 'C.UTF-8', TERM: 'xterm-256color', ...(c.m.env || {}) }; };
-def('echo', (c, a) => { const env = envOf(c), nl = a[0] === '-n' ? (a.shift(), '') : '\n'; return R(a.join(' ').replace(/\$\{(\w+)\}|\$(\w+)/g, (x, b, v) => env[b || v] ?? '') + nl); }, 'print text ($HOME and other variables expand)');
+const envOf = c => { const u = c.m.who(), x = {}; for (const k of c.m.exported || []) if (c.m.vars[k] != null) x[k] = c.m.vars[k]; return { USER: u, LOGNAME: u, HOME: c.m.users[u]?.home || '/', PWD: c.m.cwd, SHELL: '/bin/bash', HOSTNAME: c.m.hostname, PATH: '/usr/local/bin:/usr/bin:/bin', LANG: 'C.UTF-8', TERM: 'xterm-256color', ...(c.m.env || {}), ...x }; };
+const shellVars = m => ({ ...envOf({ m }), ...(m.vars || {}) });
+def('echo', (c, a) => { a = [...a]; let nl = '\n', e = false; while (/^-[neE]+$/.test(a[0] || '')) { const o = a.shift(); if (o.includes('n')) nl = ''; if (o.includes('e')) e = true; } let t = a.join(' '); if (e) t = t.replace(/\\n/g, '\n').replace(/\\t/g, '\t'); return R(t + nl); }, 'print text');
 def(['env', 'printenv'], (c, a) => { const env = envOf(c); if (a[0]) return env[a[0]] != null ? R(env[a[0]] + '\n') : R('', '', 1); return R(join(Object.entries(env).map(([k, v]) => `${k}=${v}`))); }, 'show environment variables');
-const BUILTIN = ['cd', 'echo', 'history', 'exit', 'pwd', 'type', 'help'];
-def('which', (c, a) => { const hit = a.filter(n => CMDS[n] && !BUILTIN.includes(n) || n === 'echo' || n === 'pwd'); return R(join(hit.map(n => (/^(systemctl|journalctl)$/.test(n) ? '/usr/bin/' : /^(ip|ss|ufw|netplan|nginx|useradd|usermod)$/.test(n) ? '/usr/sbin/' : '/usr/bin/') + n)), '', hit.length === a.length ? 0 : 1); }, 'where a command lives');
-def('type', (c, a) => { const out = [], err = []; for (const n of a) { if (BUILTIN.includes(n)) out.push(`${n} is a shell builtin`); else if (CMDS[n]) out.push(`${n} is /usr/bin/${n}`); else err.push(`bash: type: ${n}: not found`); } return R(join(out), err.join('\n')); }, 'is it a program or a shell builtin?');
+const BUILTIN = ['cd', 'echo', 'history', 'exit', 'pwd', 'type', 'help', 'alias', 'unalias', 'export', 'unset', 'source', '.', 'test', '[', 'true', 'false'];
+def('which', (c, a) => { const hit = a.filter(n => (CMDS[n] && !BUILTIN.includes(n) || n === 'echo' || n === 'pwd') && !c.m.missing?.has(n)); return R(join(hit.map(n => (/^(systemctl|journalctl)$/.test(n) ? '/usr/bin/' : /^(ip|ss|ufw|netplan|nginx|useradd|usermod)$/.test(n) ? '/usr/sbin/' : '/usr/bin/') + n)), '', hit.length === a.length ? 0 : 1); }, 'where a command lives');
+def('type', (c, a) => { const out = [], err = []; for (const n of a) { if (c.m.aliases?.[n]) out.push(`${n} is aliased to \`${c.m.aliases[n]}'`); else if (BUILTIN.includes(n)) out.push(`${n} is a shell builtin`); else if (CMDS[n] && !c.m.missing?.has(n)) out.push(`${n} is /usr/bin/${n}`); else err.push(`bash: type: ${n}: not found`); } return R(join(out), err.join('\n')); }, 'is it a program or a shell builtin?');
 def('tree', (c, args) => {
   const { f, rest } = flagsOf(args); const start = rest[0] || '.', a = c.m.abs(start), n = c.m.node(a);
   if (!n || n.type !== 'd') return R(`${start} [error opening dir]\n\n0 directories, 0 files\n`);
@@ -438,7 +482,7 @@ def('tree', (c, args) => {
   const walk = (p, pre) => {
     if (!c.m.can(c.user, p, 4)) return;
     const kids = c.m.children(p).filter(k => f.has('a') || !basename(k).startsWith('.'));
-    kids.forEach((k, i) => { const last = i === kids.length - 1, d = c.m.node(k).type === 'd'; out.push(`${pre}${last ? '└── ' : '├── '}${basename(k)}`); if (d) { dirs++; walk(k, pre + (last ? '    ' : '│   ')); } else files++; });
+    kids.forEach((k, i) => { const last = i === kids.length - 1, d = c.m.node(k).type === 'd'; out.push(`${pre}${last ? '└── ' : '├── '}${basename(k)}${c.m.node(k).type === 'l' ? ' -> ' + c.m.node(k).target : ''}`); if (d) { dirs++; walk(k, pre + (last ? '    ' : '│   ')); } else files++; });
   };
   walk(a, '');
   return R(join([...out, '', `${dirs} director${dirs === 1 ? 'y' : 'ies'}, ${files} file${files === 1 ? '' : 's'}`]));
@@ -472,7 +516,7 @@ def('mkdir', (c, args) => { const { f, rest } = flagsOf(args); for (const p of r
 def('rm', (c, args) => {
   const { f, rest } = flagsOf(args); const err = [];
   for (const p of rest) {
-    const a = c.m.abs(p), n = c.m.node(a);
+    const a = c.m.abs(p, true), n = c.m.node(a);
     if (!n) { if (!f.has('f')) err.push(`rm: cannot remove '${p}': No such file or directory`); continue; }
     if (a === '/' || ['/etc', '/usr', '/bin', '/var', '/home', '/boot'].includes(a)) { err.push(`rm: refusing to remove '${p}' in this lab`); continue; }
     if (n.type === 'd' && !f.has('r') && !f.has('R')) { err.push(`rm: cannot remove '${p}': Is a directory`); continue; }
@@ -492,7 +536,7 @@ def(['mv', 'cp'], function (c, args) {
   const dst = rest[rest.length - 1], srcs = rest.slice(0, -1), dstAbs = c.m.abs(dst), err = [];
   if (srcs.length > 1 && c.m.node(dstAbs)?.type !== 'd') return R('', `${name}: target '${dst}' is not a directory`);
   for (const src of srcs) {
-    const a = c.m.abs(src); let b = dstAbs;
+    const a = isMv ? c.m.abs(src, true) : c.m.abs(src); let b = dstAbs;
     const n = c.m.node(a); if (!n) { err.push(`${name}: cannot stat '${src}': No such file or directory`); continue; }
     if (n.type === 'd' && !isMv && !f.has('r') && !f.has('R') && !f.has('a')) { err.push(`cp: -r not specified; omitting directory '${src}'`); continue; }
     if (c.m.node(b)?.type === 'd') b = b + '/' + basename(a);
@@ -542,7 +586,7 @@ const chownImpl = grpOnly => (c, args) => {
   const [spec, ...files] = rest;
   let [u, g] = grpOnly ? [null, spec] : spec.split(':');
   if (u && !c.m.users[u]) return R('', `chown: invalid user: '${spec}'`);
-  if (g && !Object.values(c.m.users).some(x => x.groups.includes(g))) return R('', `${grpOnly ? 'chgrp' : 'chown'}: invalid group: '${spec}'`);
+  if (g && !c.m.groupExists(g)) return R('', `${grpOnly ? 'chgrp' : 'chown'}: invalid group: '${spec}'`);
   if (c.user !== 'root') return R('', `${grpOnly ? 'chgrp' : 'chown'}: changing ownership of '${files[0]}': Operation not permitted`);
   for (const p of files) { const a = c.m.abs(p); if (!c.m.node(a)) return R('', `chown: cannot access '${p}': No such file or directory`); for (const [k, v] of c.m.fs) if (k === a || (f.has('R') && k.startsWith(a + '/'))) { if (u) v.owner = u; if (g) v.group = g; } }
   return R();
@@ -550,7 +594,7 @@ const chownImpl = grpOnly => (c, args) => {
 def('chown', chownImpl(false), 'change owner: chown user:group path (-R)');
 def('chgrp', chownImpl(true), 'change group');
 def('stat', (c, args) => { const out = []; for (const p of args) { const a = c.m.abs(p), n = c.m.node(a); if (!n) return R('', `stat: cannot statx '${p}': No such file or directory`); out.push(`  File: ${p}\n  Size: ${n.type === 'd' ? 4096 : c.m.size(a)}\tType: ${n.type === 'd' ? 'directory' : 'regular file'}\nAccess: (${(n.mode & 0o7777).toString(8).padStart(4, '0')}/${modeStr(n.type === 'd', n.mode)})  Uid: ${n.owner}  Gid: ${n.group}`); } return R(join(out)); }, 'show file details');
-def('file', (c, args) => R(join(args.map(p => { const a = c.m.abs(p), n = c.m.node(a); if (!n) return `${p}: cannot open`; if (n.type === 'd') return `${p}: directory`; return `${p}: ${n.kind || (n.content.startsWith('#!') ? 'script, ASCII text executable' : 'ASCII text')}`; }))), 'guess file type');
+def('file', (c, args) => R(join(args.map(p => { const ln = c.m.node(c.m.abs(p, true)); if (ln?.type === 'l') return `${p}: symbolic link to ${ln.target}`; const a = c.m.abs(p), n = c.m.node(a); if (!n) return `${p}: cannot open`; if (n.type === 'd') return `${p}: directory`; return `${p}: ${n.kind || (n.content.startsWith('#!') ? 'script, ASCII text executable' : 'ASCII text')}`; }))), 'guess file type');
 def('base64', (c, args, stdin) => { const { f, rest } = flagsOf(args); const text = rest.length ? (readFile(c, rest[0], 'base64').text || '') : stdin; if (f.has('d')) { const d = b64d(text); return d == null ? R('', 'base64: invalid input') : R(d.endsWith('\n') ? d : d + '\n'); } return R(b64e(text) + '\n'); }, 'encode or decode (-d) base64');
 def('sha256sum', (c, args) => R(join(args.map(p => { const r = readFile(c, p, 'sha256sum'); if (r.err) return r.err; let h = ''; for (let i = 0; i < 8; i++) h += hash(r.text + i).toString(16).padStart(8, '0'); return `${h}  ${p}`; }))), 'file checksum');
 def('whoami', c => R(c.user + '\n'), 'current user');
@@ -558,7 +602,7 @@ def('id', (c, a) => { const u = a[0] || c.user; const x = c.m.users[u]; if (!x) 
 def('groups', (c, a) => R((c.m.users[a[0] || c.user]?.groups || []).join(' ') + '\n'), 'list groups');
 def('hostname', c => R(c.m.hostname + '\n'), 'host name');
 def('uname', (c, a) => R(a.includes('-a') ? `Linux ${c.m.hostname} 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1 x86_64 GNU/Linux\n` : 'Linux\n'), 'kernel info');
-def('date', () => R('Mon Nov 30 03:' + String(14 + 0).padStart(2, '0') + ':07 UTC 2026\n'), 'current date');
+def('date', (c, a) => { const f = a.find(x => x.startsWith('+')); if (!f) return R('Mon Nov 30 03:14:07 UTC 2026\n'); const d = { Y: '2026', y: '26', m: '11', d: '30', H: '03', M: '14', S: '07', F: '2026-11-30', T: '03:14:07', R: '03:14', D: '11/30/26', a: 'Mon', A: 'Monday', b: 'Nov', B: 'November', Z: 'UTC', s: '1795928047', u: '1', j: '334' }; return R(f.slice(1).replace(/%(.)/g, (x, k) => k === '%' ? '%' : d[k] ?? x) + '\n'); }, 'current date (date +%F prints 2026-11-30)');
 def('uptime', c => R(` 03:14:07 up 41 days,  6:02,  1 user,  load average: ${c.m.load.map(x => x.toFixed(2)).join(', ')}\n`), 'uptime and load');
 def('df', (c, args) => {
   if (args.some(a => /^-[a-z]*i/.test(a))) {
@@ -714,7 +758,8 @@ def('ping', (c, args) => {
   return R(`PING ${host} (${r.ip}) 56(84) bytes of data.\n${[1, 2, 3, 4].map(i => `64 bytes from ${r.ip}: icmp_seq=${i} ttl=${route.local ? 64 : route.direct ? 64 : 57} time=${(t + (i % 3) * t * 0.08).toFixed(route.local ? 3 : 1)} ms`).join('\n')}\n\n--- ${host} ping statistics ---\n4 packets transmitted, 4 received, 0% packet loss\n`);
 }, 'test reachability');
 def('getent', (c, args) => {
-  if (args[0] !== 'hosts' || !args[1]) return R('', 'getent: this lab supports "getent hosts NAME"', 2);
+  if (args[0] === 'passwd' || args[0] === 'group') { const l = lines(args[0] === 'passwd' ? c.m.passwd() : c.m.groupFile()).filter(x => !args[1] || x.split(':')[0] === args[1]); return l.length ? R(join(l)) : R('', '', 2); }
+  if (args[0] !== 'hosts' || !args[1]) return R('', 'getent: this lab supports "getent hosts NAME", "getent passwd [USER]" and "getent group [GROUP]"', 2);
   const r = c.m.resolve(args[1]);
   return r.ip ? R(`${r.ip.padEnd(15)} ${args[1]}\n`) : R('', '', 2);
 }, 'what the system resolves for a name, /etc/hosts included');
@@ -853,9 +898,19 @@ def('find', (c, args) => {
 def('last', c => R(join([...c.m.lastLog, '', 'wtmp begins Sun Nov  1 00:00:01 2026'])), 'recent logins');
 def(['who', 'w'], c => R(join(c.m.sessions.map(s => `${pad(s.user, 8)} ${pad(s.tty, 12)} 2026-11-30 ${s.at} (${s.from})`))), 'who is logged in');
 def(['passwd', 'usermod'], function (c, args) {
+  const pw = 'New password: \nRetype new password: \npasswd: password updated successfully\n(In a real terminal you type the password twice; nothing shows while you type.)\n';
+  if (String(this) === 'passwd' && !args.length) return R(pw);
   const deny = needRoot(c, String(this)); if (deny) return deny;
   const user = args.filter(a => !a.startsWith('-')).pop(), u = c.m.users[user];
   if (!u) return R('', `${this}: user '${user}' does not exist`);
+  if (String(this) === 'passwd' && args.length === 1) { u.hasPassword = true; return R(pw); }
+  const gi = args.findIndex(a => /^-a?Ga?$/.test(a));
+  if (String(this) === 'usermod' && gi >= 0) {
+    const gs = (args[gi + 1] || '').split(',').filter(Boolean), append = /a/.test(args[gi]) || args.includes('-a');
+    const bad = gs.find(g => !c.m.groupExists(g)); if (bad) return R('', `usermod: group '${bad}' does not exist`, 6);
+    u.groups = append ? [...new Set([...u.groups, ...gs])] : [u.groups[0], ...gs];
+    syncAccounts(c.m); return R();
+  }
   if (args.includes('-l') || args.includes('-L')) { u.locked = true; return R(String(this) === 'passwd' ? 'passwd: password changed.\n' : ''); }
   if (args.includes('-U') || args.includes('-u')) { u.locked = false; return R(); }
   if (args.includes('-s')) { u.shell = args[args.indexOf('-s') + 1]; return R(); }
@@ -895,76 +950,453 @@ def(['nano', 'vim', 'vi', 'edit'], (c, args) => {
   c.m.ui.edit({ title: a, text: n?.content ?? '', readonly: !writable, save: t => { if (n) n.content = t; else c.m.write(a, t, { owner: c.user, group: c.m.groupsOf(c.user)[0] }); return `[ Wrote ${lines(t).length} lines to ${a} ]`; } });
   return R(writable ? '' : '', writable ? '' : `[ ${p} is not writable by ${c.user}: opened read-only. Use sudo nano ${p} to edit. ]`);
 }, 'edit a file in the lab editor');
-def(['python3', 'python', 'node', 'perl', 'bash', 'sh', 'apt', 'apt-get', 'reboot', 'shutdown', 'ssh', 'scp', 'wget', 'vim.tiny', 'docker'], function (c) { return R('', `${this}: not available in this lab. Everything you need is in the listed commands (type help).`, 127); }, 'not available in this lab');
-for (const n of ['python3', 'python', 'node', 'perl', 'bash', 'sh', 'apt', 'apt-get', 'reboot', 'shutdown', 'ssh', 'scp', 'wget', 'vim.tiny', 'docker']) { const fn = CMDS[n]; CMDS[n] = fn.bind(n); CMDS[n].help = 'not available in this lab'; }
+def(['python3', 'python', 'node', 'perl', 'reboot', 'shutdown', 'ssh', 'scp', 'wget', 'vim.tiny', 'docker'], function (c) { return R('', `${this}: not available in this lab. Everything you need is in the listed commands (type help).`, 127); }, 'not available in this lab');
+for (const n of ['python3', 'python', 'node', 'perl', 'reboot', 'shutdown', 'ssh', 'scp', 'wget', 'vim.tiny', 'docker']) { const fn = CMDS[n]; CMDS[n] = fn.bind(n); CMDS[n].help = 'not available in this lab'; }
+
+
+// ── Shell builtins: variables, aliases, tests, scripts ──────────────────────
+const syncAccounts = m => { if (m.node('/etc/passwd')) m.write('/etc/passwd', m.passwd()); if (m.node('/etc/group')) m.write('/etc/group', m.groupFile()); };
+def('export', (c, a) => {
+  if (!a.length || a[0] === '-p') return R(join([...c.m.exported].sort().map(k => `declare -x ${k}="${c.m.vars[k] ?? ''}"`)));
+  for (const x of a) { const i = x.indexOf('='), k = i < 0 ? x : x.slice(0, i); if (!/^[A-Za-z_]\w*$/.test(k)) return R('', `bash: export: \`${x}': not a valid identifier`); if (i >= 0) c.m.vars[k] = x.slice(i + 1); c.m.exported.add(k); }
+  return R();
+}, 'make a variable visible to programs and scripts');
+def('unset', (c, a) => { for (const k of a) { delete c.m.vars[k]; c.m.exported.delete(k); } return R(); }, 'remove a variable');
+def('alias', (c, a) => {
+  if (!a.length) return R(join(Object.entries(c.m.aliases).sort().map(([k, v]) => `alias ${k}='${v}'`)));
+  const err = [];
+  for (const x of a) { const i = x.indexOf('='); if (i < 0) { if (c.m.aliases[x]) return R(`alias ${x}='${c.m.aliases[x]}'\n`); err.push(`bash: alias: ${x}: not found`); continue; } c.m.aliases[x.slice(0, i)] = x.slice(i + 1); }
+  return R('', err.join('\n'));
+}, "shortcuts: alias ll='ls -la'");
+def('unalias', (c, a) => { for (const k of a) { if (!c.m.aliases[k]) return R('', `bash: unalias: ${k}: not found`); delete c.m.aliases[k]; } return R(); }, 'remove an alias');
+def('true', () => R(), 'do nothing, successfully');
+def('false', () => R('', '', 1), 'do nothing, unsuccessfully');
+const testExpr = (c, a) => {
+  if (a[0] === '!') return !testExpr(c, a.slice(1));
+  if (!a.length) return false;
+  if (a.length === 1) return a[0] !== '';
+  if (a.length === 2) {
+    const [op, x] = a, p = c.m.abs(x), n = c.m.node(p);
+    return { '-e': !!n, '-f': n?.type === 'f', '-d': n?.type === 'd', '-L': c.m.node(c.m.abs(x, true))?.type === 'l', '-h': c.m.node(c.m.abs(x, true))?.type === 'l', '-s': n?.type === 'f' && c.m.size(p) > 0, '-r': !!n && c.m.can(c.user, p, 4), '-w': !!n && c.m.can(c.user, p, 2), '-x': !!n && c.m.can(c.user, p, 1), '-z': x === '', '-n': x !== '' }[op] ?? false;
+  }
+  const [x, op, y] = a, nx = parseInt(x, 10), ny = parseInt(y, 10);
+  return { '=': x === y, '==': x === y, '!=': x !== y, '-eq': nx === ny, '-ne': nx !== ny, '-lt': nx < ny, '-le': nx <= ny, '-gt': nx > ny, '-ge': nx >= ny }[op] ?? false;
+};
+def(['[', '[['], (c, a) => { const end = a[a.length - 1]; if (end !== ']' && end !== ']]') return R('', "bash: [: missing `]'", 2); return R('', '', testExpr(c, a.slice(0, -1)) ? 0 : 1); }, 'test a condition: [ -f FILE ], [ "$a" = "$b" ], [ $n -gt 5 ]');
+def('test', (c, a) => R('', '', testExpr(c, a) ? 0 : 1), 'test a condition (same as [ ... ])');
+def(['source', '.'], (c, a) => {
+  if (!a[0]) return R('', 'bash: source: filename argument required');
+  const r = readFile(c, a[0], 'bash'); if (r.err) return R('', r.err.replace('bash: ', 'bash: '), 1);
+  c.m.argv.push(a.slice(1)); const x = execText(c.m, r.text, {}); c.m.argv.pop();
+  return R(x.out, x.err.replace(/\n$/, ''), x.code);
+}, 'run a file in the current shell (reloads ~/.bashrc)');
+const shFn = (c, args) => {
+  const f = args.find(a => !a.startsWith('-'));
+  if (args[0] === '-c') { const x = execText(c.m, args[1] || '', {}); return R(x.out, x.err.replace(/\n$/, ''), x.code); }
+  if (!f) return R('', 'bash: you are already in bash here. Run a script with: bash FILE, or ./FILE once it is executable.');
+  return runScript(c, f, {}, args.slice(args.indexOf(f) + 1), true);
+};
+def(['bash', 'sh'], shFn, 'run a script: bash FILE');
+
+// ── Packages ────────────────────────────────────────────────────────────────
+const PKGS = {
+  htop: ['3.2.2-2', 'interactive processes viewer', 'htop', 152], tree: ['2.1.0-1', 'displays an indented directory tree, in color', 'tree', 56],
+  cowsay: ['3.03+dfsg2-8', 'configurable talking cow', 'cowsay', 21], curl: ['7.88.1-10+deb12u8', 'command line tool for transferring data with URL syntax', 'curl', 315],
+  nano: ['7.2-1+deb12u1', 'small, friendly text editor inspired by Pico', 'nano', 690],
+};
+def(['apt', 'apt-get'], (c, args) => {
+  const m = c.m;
+  if (!m.apt) return R('', 'apt: not available in this lab. Everything you need is in the listed commands (type help).', 127);
+  const [verb, ...rest] = args.filter(a => a !== '-y' && a !== '--yes' && a !== '-q');
+  const pk = rest.filter(a => !a.startsWith('-')), root = c.user === 'root', has = n => m.apt.installed.has(n);
+  const lock = 'E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?';
+  if (verb === 'update') {
+    if (!root) return R('Reading package lists... Done\n', 'E: Could not open lock file /var/lib/apt/lists/lock - open (13: Permission denied)\nE: Unable to lock directory /var/lib/apt/lists/', 100);
+    m.apt.updated = true;
+    return R('Hit:1 http://deb.debian.org/debian bookworm InRelease\nGet:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]\nGet:3 http://security.debian.org/debian-security bookworm-security InRelease [48.0 kB]\nFetched 103 kB in 1s (142 kB/s)\nReading package lists... Done\nBuilding dependency tree... Done\nAll packages are up to date.\n');
+  }
+  if (verb === 'search') { const q = (pk[0] || '').toLowerCase(); const hits = Object.entries(PKGS).filter(([n, v]) => n.includes(q) || v[1].includes(q)); return R('Sorting... Done\nFull Text Search... Done\n' + hits.map(([n, v]) => `${n}/stable ${v[0]} amd64${has(n) ? ' [installed]' : ''}\n  ${v[1]}\n`).join('\n')); }
+  if (verb === 'show') { const v = PKGS[pk[0]]; if (!v) return R('', `N: Unable to locate package ${pk[0] || ''}\nE: No packages found`, 100); return R(`Package: ${pk[0]}\nVersion: ${v[0]}\nPriority: optional\nSection: utils\nInstalled-Size: ${v[3]} kB\nAPT-Manual-Installed: ${has(pk[0]) ? 'yes' : 'no'}\nDescription: ${v[1]}\n`); }
+  if (verb === 'list') { const all = Object.entries(PKGS).filter(([n]) => !args.includes('--installed') || has(n)); return R('Listing... Done\n' + join(all.map(([n, v]) => `${n}/stable${has(n) ? ',now' : ''} ${v[0]} amd64${has(n) ? ' [installed]' : ''}`))); }
+  if (verb === 'install' || verb === 'remove' || verb === 'purge') {
+    if (!root) return R('', lock, 100);
+    if (!pk.length) return R('', `E: You must give at least one package name to ${verb}`, 100);
+    const head = 'Reading package lists... Done\nBuilding dependency tree... Done\nReading state information... Done\n';
+    if (verb === 'install' && !m.apt.updated) return R(head, pk.map(n => `E: Unable to locate package ${n}`).join('\n') + '\n(The package lists on this machine are out of date: run sudo apt update first.)', 100);
+    const unknown = pk.filter(n => !PKGS[n]); if (unknown.length) return R(head, unknown.map(n => `E: Unable to locate package ${n}`).join('\n'), 100);
+    if (verb === 'install') {
+      const fresh = pk.filter(n => !has(n)), out = [head.trimEnd(), ...pk.filter(has).map(n => `${n} is already the newest version (${PKGS[n][0]}).`)];
+      if (fresh.length) out.push('The following NEW packages will be installed:', '  ' + fresh.join(' '), `0 upgraded, ${fresh.length} newly installed, 0 to remove and 0 not upgraded.`, `Need to get ${fresh.reduce((t, n) => t + Math.round(PKGS[n][3] / 2.6), 0)} kB of archives.`, `After this operation, ${fresh.reduce((t, n) => t + PKGS[n][3], 0)} kB of additional disk space will be used.`, ...fresh.map((n, i) => `Get:${i + 1} http://deb.debian.org/debian bookworm/main amd64 ${n} amd64 ${PKGS[n][0]}`), ...fresh.flatMap(n => [`Unpacking ${n} (${PKGS[n][0]}) ...`, `Setting up ${n} (${PKGS[n][0]}) ...`]));
+      else out.push('0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.');
+      fresh.forEach(n => { m.apt.installed.add(n); m.missing.delete(PKGS[n][2]); });
+      return R(join(out));
+    }
+    const gone = pk.filter(has); gone.forEach(n => { m.apt.installed.delete(n); m.missing.add(PKGS[n][2]); });
+    return R(head + (gone.length ? `The following packages will be REMOVED:\n  ${gone.join(' ')}\n0 upgraded, 0 newly installed, ${gone.length} to remove and 0 not upgraded.\n${gone.map(n => `Removing ${n} (${PKGS[n][0]}) ...`).join('\n')}\n` : `Package '${pk[0]}' is not installed, so not removed\n`));
+  }
+  return R('', `E: Invalid operation ${verb || ''}\nUsage: apt update | search WORD | show PKG | install PKG | remove PKG | list --installed`, 100);
+}, 'install software: sudo apt update, sudo apt install PKG');
+def('cowsay', (c, a) => { const t = a.join(' ') || 'Moo'; return R(` ${'_'.repeat(t.length + 2)}\n< ${t} >\n ${'-'.repeat(t.length + 2)}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||\n`); }, 'a cow says something');
+
+// ── Accounts ────────────────────────────────────────────────────────────────
+const addUser = deb => (c, args) => {
+  const me = deb ? 'adduser' : 'useradd', deny = needRoot(c, me); if (deny) return deny;
+  let home = deb, shell = deb ? '/bin/bash' : '/bin/sh', groups = [], name = null;
+  for (let i = 0; i < args.length; i++) { const a = args[i]; if (a === '-m' || a === '--create-home') home = true; else if (a === '-s' || a === '--shell') shell = args[++i]; else if (a === '-G' || a === '--groups') groups = (args[++i] || '').split(',').filter(Boolean); else if (!a.startsWith('-')) name = a; }
+  if (!name) return R('', `Usage: ${me} [options] LOGIN`, 2);
+  if (!/^[a-z_][a-z0-9_-]*$/.test(name)) return R('', `${me}: invalid user name '${name}'`, 3);
+  if (c.m.users[name]) return R('', `${me}: user '${name}' already exists`, 9);
+  const bad = groups.find(g => !c.m.groupExists(g)); if (bad) return R('', `${me}: group '${bad}' does not exist`, 6);
+  const uid = Math.max(1000, ...Object.values(c.m.users).map(u => u.uid).filter(u => u < 60000)) + 1;
+  c.m.users[name] = { uid, groups: [name, ...groups], home: '/home/' + name, shell };
+  if (home) { c.m.mkdir('/home/' + name, { owner: name, group: name, mode: 0o750 }); c.m.write(`/home/${name}/.bashrc`, '# ~/.bashrc\n', { owner: name, group: name }); c.m.write(`/home/${name}/.profile`, '# ~/.profile\n', { owner: name, group: name }); }
+  syncAccounts(c.m);
+  return R(deb ? `Adding user \`${name}' ...\nAdding new group \`${name}' (${uid}) ...\nAdding new user \`${name}' (${uid}) with group \`${name} (${uid})' ...\nCreating home directory \`/home/${name}' ...\nCopying files from \`/etc/skel' ...\n` : '');
+};
+def('useradd', addUser(false), 'create an account: sudo useradd -m -s /bin/bash NAME');
+def('adduser', addUser(true), 'create an account with a home folder (Debian’s friendly version)');
+def('userdel', (c, args) => {
+  const deny = needRoot(c, 'userdel'); if (deny) return deny;
+  const name = args.filter(a => !a.startsWith('-')).pop(), u = c.m.users[name];
+  if (!u) return R('', `userdel: user '${name || ''}' does not exist`, 6);
+  if (name === 'root' || name === c.m.user) return R('', `userdel: user ${name} is currently used by process ${name === 'root' ? 1 : 2281}`, 8);
+  delete c.m.users[name];
+  if (args.includes('-r') || args.includes('--remove')) c.m.remove(u.home);
+  syncAccounts(c.m);
+  return R();
+}, 'delete an account (-r removes its home folder)');
+def('groupadd', (c, args) => {
+  const deny = needRoot(c, 'groupadd'); if (deny) return deny;
+  const g = args.filter(a => !a.startsWith('-'))[0]; if (!g) return R('', 'Usage: groupadd GROUP', 2);
+  if (c.m.groupExists(g)) return R('', `groupadd: group '${g}' already exists`, 9);
+  c.m.extraGroups.add(g); syncAccounts(c.m); return R();
+}, 'create a group');
+
+// ── Archives ────────────────────────────────────────────────────────────────
+const clone = n => JSON.parse(JSON.stringify(n));
+const sizeOf = n => n.type === 'f' ? (n.size ?? n.content.length) : 0;
+def('tar', (c, args) => {
+  let mode = null, z = false, v = false, file = null, dir = null; const rest = [], a = [...args];
+  if (a[0] && !a[0].startsWith('-') && /^[cxtzvf]+$/.test(a[0])) a[0] = '-' + a[0];
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    if (x === '-C' || x === '--directory') { dir = a[++i]; continue; }
+    if (/^-[a-zA-Z]+$/.test(x)) { for (const ch of x.slice(1)) { if ('cxt'.includes(ch)) mode = ch; else if (ch === 'z') z = true; else if (ch === 'v') v = true; else if (ch === 'f') file = a[++i]; } continue; }
+    if (x.startsWith('--')) continue;
+    rest.push(x);
+  }
+  if (!mode) return R('', "tar: You must specify one of the '-Acdtrux' options\nTry 'tar --help' for more information.", 2);
+  if (!file) return R('', 'tar: this lab needs -f ARCHIVE (for example: tar -czf site.tar.gz site)', 2);
+  const fa = c.m.abs(file);
+  if (mode === 'c') {
+    if (!rest.length) return R('', 'tar: Cowardly refusing to create an empty archive', 2);
+    const base = dir ? c.m.abs(dir) : c.m.cwd;
+    if (c.m.node(base)?.type !== 'd') return R('', `tar: ${dir}: Cannot open: No such file or directory`, 2);
+    if (!canWriteAt(c, fa)) return R('', `tar: ${file}: Cannot open: Permission denied`, 2);
+    const out = [], err = [];
+    for (const p of rest) {
+      const ap = c.m.abs(p.startsWith('/') || p.startsWith('~') ? p : (base === '/' ? '' : base) + '/' + p), n = c.m.node(ap);
+      if (!n) { err.push(`tar: ${p}: Cannot stat: No such file or directory`); continue; }
+      const name = (p.startsWith('~') ? ap : p).replace(/^\/+/, '').replace(/\/$/, '');
+      for (const [k, x] of [...c.m.fs].sort(([q], [r]) => q < r ? -1 : 1)) if (k === ap || k.startsWith(ap + '/')) {
+        if (x.type === 'f' && !c.m.can(c.user, k, 4)) { err.push(`tar: ${name + k.slice(ap.length)}: Cannot open: Permission denied`); continue; }
+        out.push({ name: name + k.slice(ap.length) + (x.type === 'd' ? '/' : ''), node: clone(x) });
+      }
+    }
+    if (rest.some(p => p.startsWith('/') || p.startsWith('~'))) err.unshift("tar: Removing leading `/' from member names");
+    const raw = out.reduce((t, e) => t + sizeOf(e.node) + 512, 10240);
+    c.m.write(fa, '', { owner: c.user, group: c.m.groupsOf(c.user)[0] });
+    Object.assign(c.m.node(fa), { tar: out, gz: z, size: Math.round(z ? raw * 0.28 + 200 : raw), kind: z ? 'gzip compressed data, from Unix' : 'POSIX tar archive (GNU)' });
+    return R(v ? join(out.map(e => e.name)) : '', err.join('\n'), err.some(e => /Cannot/.test(e)) ? 2 : 0);
+  }
+  const n = c.m.node(fa);
+  if (!n) return R('', `tar: ${file}: Cannot open: No such file or directory\ntar: Error is not recoverable: exiting now`, 2);
+  if (!c.m.can(c.user, fa, 4)) return R('', `tar: ${file}: Cannot open: Permission denied`, 2);
+  if (!n.tar) return R('', 'tar: This does not look like a tar archive\ntar: Exiting with failure status due to previous errors', 2);
+  if (mode === 't') return R(join(n.tar.map(e => v ? `${modeStr(e.node.type === 'd', e.node.mode)} ${e.node.owner}/${e.node.group} ${pad(sizeOf(e.node), 8, true)} 2026-11-30 03:14 ${e.name}` : e.name)));
+  const base = dir ? c.m.abs(dir) : c.m.cwd;
+  if (c.m.node(base)?.type !== 'd') return R('', `tar: ${dir}: Cannot open: No such file or directory\ntar: Error is not recoverable: exiting now`, 2);
+  if (!c.m.can(c.user, base, 2)) return R('', `tar: ${n.tar[0]?.name || file}: Cannot mkdir: Permission denied`, 2);
+  const want = rest.map(x => x.replace(/\/$/, '')), done = [];
+  const own = e => c.user === 'root' ? { owner: e.node.owner, group: e.node.group } : { owner: c.user, group: c.m.groupsOf(c.user)[0] };
+  for (const e of n.tar) {
+    const nm = e.name.replace(/\/$/, '');
+    if (want.length && !want.some(w => nm === w || nm.startsWith(w + '/'))) continue;
+    const dst = (base === '/' ? '' : base) + '/' + nm, o = own(e);
+    for (let x = dirname(dst), up = []; ; x = dirname(x)) { if (c.m.node(x)) { up.forEach(y => c.m.mkdir(y, { ...o })); break; } up.unshift(x); }
+    if (e.node.type === 'd') c.m.mkdir(dst, { ...o, mode: e.node.mode }); else c.m.fs.set(dst, { ...clone(e.node), ...o });
+    done.push(e.name);
+  }
+  return R(v ? join(done) : '');
+}, 'archives: tar -czf out.tar.gz DIR · tar -tzf to list · tar -xzf to unpack (-C DIR)');
+def('gzip', (c, args) => {
+  const { f, rest } = flagsOf(args); const err = [];
+  if (f.has('d')) return CMDS.gunzip(c, args.filter(x => x !== '-d'));
+  for (const p of rest) {
+    const a = c.m.abs(p), n = c.m.node(a);
+    if (!n) { err.push(`gzip: ${p}: No such file or directory`); continue; }
+    if (n.type === 'd') { err.push(`gzip: ${p} is a directory -- ignored`); continue; }
+    if (/\.gz$/.test(a)) { err.push(`gzip: ${p} already has .gz suffix -- unchanged`); continue; }
+    if (!c.m.can(c.user, dirname(a), 2) || !c.m.can(c.user, a, 4)) { err.push(`gzip: ${p}.gz: Permission denied`); continue; }
+    c.m.fs.set(a + '.gz', { type: 'f', content: '', mode: n.mode, owner: n.owner, group: n.group, gzOf: clone(n), size: Math.max(40, Math.round(c.m.size(a) * 0.12)), kind: `gzip compressed data, was "${basename(a)}", from Unix` });
+    if (!f.has('k')) c.m.fs.delete(a);
+  }
+  return R('', err.join('\n'));
+}, 'compress a file: gzip FILE (-k keeps the original)');
+def('gunzip', (c, args) => {
+  const { f, rest } = flagsOf(args); const err = [];
+  for (const p of rest) {
+    const a = c.m.abs(p), n = c.m.node(a);
+    if (!n) { err.push(`gzip: ${p}: No such file or directory`); continue; }
+    if (n.tar && n.gz) { c.m.fs.set(a.replace(/\.(tar\.gz|tgz)$/, '.tar'), { ...n, gz: false, size: Math.round(n.size * 3.5), kind: 'POSIX tar archive (GNU)' }); if (!f.has('k')) c.m.fs.delete(a); continue; }
+    if (!n.gzOf) { err.push(`gzip: ${p}: not in gzip format`); continue; }
+    c.m.fs.set(a.replace(/\.gz$/, ''), clone(n.gzOf)); if (!f.has('k')) c.m.fs.delete(a);
+  }
+  return R('', err.join('\n'));
+}, 'uncompress: gunzip FILE.gz');
+def(['zcat', 'zless'], (c, args) => { let out = ''; for (const p of args.filter(x => !x.startsWith('-'))) { const r = readFile(c, p, 'zcat'); if (r.err) return R(out, r.err); if (!r.node.gzOf) return R(out, `gzip: ${p}: not in gzip format`, 1); out += r.node.gzOf.content; } return R(out); }, 'print a .gz file without unpacking it');
+
+// ── Links ───────────────────────────────────────────────────────────────────
+def('ln', (c, args) => {
+  const { f, rest } = flagsOf(args);
+  if (!rest.length) return R('', 'ln: missing file operand');
+  const target = rest[0], name = rest[1] || basename(target.replace(/\/$/, ''));
+  let b = c.m.abs(name, true);
+  const ex = c.m.node(b), follow = c.m.node(c.m.abs(name));
+  if ((ex?.type === 'd') || (ex?.type === 'l' && follow?.type === 'd' && !(f.has('f') && f.has('n')))) b = c.m.abs(name) + '/' + basename(target.replace(/\/$/, ''));
+  if (c.m.node(b) && !f.has('f')) return R('', `ln: failed to create ${f.has('s') ? 'symbolic ' : 'hard '}link '${rest[1] ? (b === c.m.abs(name, true) ? name : b) : name}': File exists`);
+  if (!c.m.node(dirname(b))) return R('', `ln: failed to create symbolic link '${name}': No such file or directory`);
+  if (!c.m.can(c.user, dirname(b), 2)) return R('', `ln: failed to create ${f.has('s') ? 'symbolic ' : 'hard '}link '${name}': Permission denied`);
+  if (f.has('s')) { c.m.fs.set(b, { type: 'l', target, mode: 0o777, owner: c.user, group: c.m.groupsOf(c.user)[0] }); return R(); }
+  const src = c.m.node(c.m.abs(target));
+  if (!src) return R('', `ln: failed to access '${target}': No such file or directory`);
+  if (src.type === 'd') return R('', `ln: ${target}: hard link not allowed for directory`);
+  c.m.fs.set(b, src); return R();
+}, 'make a link: ln -s TARGET NAME (symbolic)');
+def('readlink', (c, args) => { const { f, rest } = flagsOf(args); const out = []; for (const p of rest) { if (f.has('f')) { out.push(c.m.abs(p)); continue; } const n = c.m.node(c.m.abs(p, true)); if (n?.type !== 'l') return R(join(out), '', 1); out.push(n.target); } return R(join(out)); }, 'where a symbolic link points (-f: the final real path)');
+def('unlink', (c, args) => CMDS.rm(c, args.slice(0, 1)), 'remove one file or link');
 
 // ── Runner ──────────────────────────────────────────────────────────────────
+// Expansion happens per command, just before it runs: $VAR, ${VAR}, $?, $1, $(command), $((math)),
+// then {a,b} braces, word splitting of unquoted expansions, and globs. Single-quoted text is left alone.
+const varOf = (m, k) => {
+  if (k === '?') return String(m.lastCode ?? 0); if (k === '$') return '2281';
+  const a = m.argv?.[m.argv.length - 1] || [];
+  if (k === '#') return String(a.length); if (k === '@' || k === '*') return a.join(' ');
+  if (/^\d$/.test(k)) return k === '0' ? (m.scriptName || 'bash') : (a[+k - 1] ?? '');
+  return shellVars(m)[k] ?? '';
+};
+const arith = (m, e) => { const env = shellVars(m); const x = e.replace(/\$?([A-Za-z_]\w*)/g, (_, k) => String(parseInt(env[k], 10) || 0)); if (!/^[\d\s+\-*/%()<>=!&|]*$/.test(x)) return '0'; try { return String(Math.trunc(Number(Function(`"use strict"; return (${x})`)()))); } catch (e2) { return '0'; } };
+function expandVars(m, s, extra) {
+  if (!s.includes('$')) return s;
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c !== '$') { out += c; continue; }
+    if (s[i + 1] === '(') {
+      const j = closeParen(s, i + 1);
+      if (s[i + 2] === '(') out += arith(m, s.slice(i + 3, j - 1));
+      else { const st = m.stream; m.stream = null; out += execText(m, s.slice(i + 2, j), extra).out.replace(/\n+$/, ''); m.stream = st; }
+      i = j; continue;
+    }
+    if (s[i + 1] === '{') { const j = s.indexOf('}', i); if (j < 0) { out += c; continue; } out += varOf(m, s.slice(i + 2, j)); i = j; continue; }
+    const mm = /^(\?|#|@|\*|\$|\d|[A-Za-z_]\w*)/.exec(s.slice(i + 1));
+    if (!mm) { out += c; continue; }
+    out += varOf(m, mm[1]); i += mm[1].length;
+  }
+  return out;
+}
+function expandWord(m, w, extra) {
+  if (m.ps) return glob(m, w);
+  const v = w.parts?.length ? w.parts.map(p => p.sq ? p.s : expandVars(m, p.s, extra)).join('') : w.v;
+  if (w.q) return [v];
+  const hadVar = w.parts?.some(p => !p.sq && p.s.includes('$'));
+  const assign = /^[A-Za-z_]\w*=/.test(w.v);
+  const split = hadVar && !assign ? v.split(/\s+/).filter(Boolean) : [v];
+  return split.flatMap(x => assign ? [x] : braces(x)).flatMap(x => glob(m, { v: x, q: false }));
+}
+
 function runLine(m, line, extra = {}) {
   const trimmed = line.trim();
   if (!trimmed) return { out: '', err: '' };
   m.history.push(trimmed);
-  const p = parse(trimmed, m.ps);
-  if (p.err) return { out: '', err: `bash: ${p.err}` };
+  m.stream = [];
+  const r = execText(m, trimmed, extra);
+  // Use the ordered stream only if it holds exactly the same text (some messages bypass it).
+  const sum = k => m.stream.filter(x => x[0] === k).map(x => x[1]).join(''), stream = sum('o') === r.out && sum('e') === r.err ? m.stream : null;
+  m.stream = null;
+  m.tick();
+  return { out: r.out, err: r.err, stream };
+}
+
+// Text with if/for/while (or several lines, as in a script) is parsed into blocks; anything else is one command line.
+function execText(m, text, extra = {}) {
+  m.vars ??= {}; m.aliases ??= {}; m.argv ??= [];
+  if (m.ps || (!text.includes('\n') && !/(^|;)\s*(if|for|while|until)\s/.test(text))) return execSimple(m, text, extra);
+  let tree;
+  try { tree = parseBlock(splitStatements(text), 0, []).body; } catch (e) { return { out: '', err: `bash: ${e}\n`, code: 2 }; }
+  const acc = { out: '', err: '', code: 0, steps: 0 };
+  runBlock(m, tree, extra, acc);
+  return acc;
+}
+function splitStatements(text) {
+  const out = [];
+  for (const raw of text.split('\n')) {
+    const l = raw.trim(); if (!l || l.startsWith('#')) continue;
+    let cur = '', q = null, d = 0;
+    for (let i = 0; i < l.length; i++) {
+      const c = l[i];
+      if (q) { cur += c; if (c === q) q = null; continue; }
+      if (c === '"' || c === "'") { q = c; cur += c; continue; }
+      if (c === '\\') { cur += c + (l[i + 1] ?? ''); i++; continue; }
+      if (c === '(') d++; else if (c === ')') d--;
+      if (c === '#' && d === 0 && /\s/.test(l[i - 1] || ' ')) break;
+      if (c === ';' && d === 0) { out.push(cur); cur = ''; continue; }
+      cur += c;
+    }
+    out.push(cur);
+  }
+  const res = [];
+  for (let x of out) { x = x.trim(); if (!x) continue; const mm = /^(then|do|else)\s+(.*)$/.exec(x); if (mm) res.push(mm[1], mm[2]); else res.push(x); }
+  return res;
+}
+const kw = x => (x || '').split(/\s+/)[0];
+function parseBlock(st, i, stops) {
+  const body = [];
+  while (i < st.length) {
+    const x = st[i], w = kw(x);
+    if (stops.includes(w)) return { body, i };
+    if (w === 'if') {
+      const node = { t: 'if', branches: [], other: null }; let cond = x.slice(2).trim(); i++;
+      for (;;) {
+        if (st[i] !== 'then') throw "syntax error: expected 'then' after the if condition (if TEST; then ...; fi)";
+        const b = parseBlock(st, i + 1, ['elif', 'else', 'fi']); node.branches.push({ cond, body: b.body }); i = b.i;
+        if (kw(st[i]) === 'elif') { cond = st[i].slice(4).trim(); i++; continue; }
+        if (kw(st[i]) === 'else') { const e = parseBlock(st, i + 1, ['fi']); node.other = e.body; i = e.i; }
+        if (kw(st[i]) !== 'fi') throw "syntax error: unexpected end of file (an if needs a closing 'fi')";
+        i++; break;
+      }
+      body.push(node); continue;
+    }
+    if (w === 'for' || w === 'while' || w === 'until') {
+      const node = { t: w, head: x.slice(w.length).trim() }; i++;
+      if (st[i] !== 'do') throw `syntax error: expected 'do' (${w} ...; do ...; done)`;
+      const b = parseBlock(st, i + 1, ['done']); node.body = b.body; i = b.i;
+      if (kw(st[i]) !== 'done') throw "syntax error: unexpected end of file (a loop needs a closing 'done')";
+      i++; body.push(node); continue;
+    }
+    if (['then', 'do', 'done', 'fi', 'else', 'elif'].includes(w)) throw `syntax error near unexpected token \`${w}'`;
+    body.push({ t: 'cmd', line: x }); i++;
+  }
+  if (stops.length) throw `syntax error: unexpected end of file (missing '${stops[stops.length - 1]}')`;
+  return { body, i };
+}
+function runBlock(m, body, extra, acc) {
+  const add = r => { acc.out += r.out; acc.err += r.err; acc.code = r.code; };
+  for (const n of body) {
+    if (m.exitReq != null) return;
+    if (++acc.steps > 600) { if (acc.steps === 601) acc.err += 'bash: stopped after 600 steps (is a loop running forever?)\n'; return; }
+    if (n.t === 'cmd') add(execSimple(m, n.line, extra));
+    else if (n.t === 'if') {
+      let ran = false;
+      for (const b of n.branches) { const r = execSimple(m, b.cond, extra); acc.out += r.out; acc.err += r.err; if (r.code === 0) { runBlock(m, b.body, extra, acc); ran = true; break; } }
+      if (!ran && n.other) runBlock(m, n.other, extra, acc);
+    } else if (n.t === 'for') {
+      const mm = /^([A-Za-z_]\w*)(?:\s+in\b(.*))?$/.exec(n.head);
+      if (!mm) { acc.err += `bash: \`for ${n.head}': not a valid loop (for NAME in WORDS; do ...; done)\n`; continue; }
+      const t = tokenize(mm[2] || ''), items = mm[2] != null ? (t.toks || []).filter(x => x.t === 'w').flatMap(w => expandWord(m, w, extra)) : (m.argv[m.argv.length - 1] || []);
+      for (const it of items) { m.vars[mm[1]] = it; runBlock(m, n.body, extra, acc); if (acc.steps > 600 || m.exitReq != null) break; }
+    } else {
+      for (let k = 0; k < 200; k++) { const r = execSimple(m, n.head, extra); acc.out += r.out; acc.err += r.err; if ((r.code === 0) !== (n.t === 'while')) break; runBlock(m, n.body, extra, acc); if (acc.steps > 600 || m.exitReq != null) break; }
+    }
+  }
+}
+
+function execSimple(m, line, extra = {}) {
+  const p = parse(line, m.ps);
+  if (p.err) return { out: '', err: `bash: ${p.err}\n`, code: 2 };
   let out = '', err = '', last = 0;
+  const E = t => { err += t; m.stream?.push(['e', t]); };
   for (const { pipe, link } of p.seq) {
     if (link === '&&' && last !== 0) continue;
     if (link === '||' && last === 0) continue;
     let stdin = '';
     for (let i = 0; i < pipe.length; i++) {
       const cmd = pipe[i];
-      let words = cmd.args.flatMap(w => glob(m, w));
+      let words = cmd.args.flatMap(w => expandWord(m, w, extra));
+      if (!m.ps && words.length && m.aliases?.[words[0]]) { const t = tokenize(m.aliases[words[0]]); if (!t.err) words = [...t.toks.filter(x => x.t === 'w').flatMap(w => expandWord(m, w, extra)), ...words.slice(1)]; }
+      // NAME=value on its own sets a shell variable; before a command it applies to that command only.
+      let restore = null;
+      if (!m.ps && words.length && /^[A-Za-z_]\w*=/.test(words[0])) {
+        const sets = []; while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) { const w = words.shift(), k = w.slice(0, w.indexOf('=')); sets.push([k, w.slice(k.length + 1)]); }
+        if (!words.length) { for (const [k, v] of sets) m.vars[k] = v; last = 0; stdin = ''; continue; }
+        restore = sets.map(([k]) => [k, m.vars[k]]); for (const [k, v] of sets) m.vars[k] = v;
+      }
       let user = m.who();
       // sudo [-u user] [-i]
       if (words[0] === 'sudo') {
         words.shift();
-        if (!m.groupsOf(m.user).includes('sudo') && !m.root) { err += `${m.user} is not in the sudoers file.\n`; last = 1; break; }
+        if (!m.groupsOf(m.user).includes('sudo') && !m.root) { E(`${m.user} is not in the sudoers file.\n`); last = 1; break; }
         if (words[0] === '-u') { user = words[1]; words = words.slice(2); }
         else user = 'root';
         if (words[0] === '-i' || words[0] === '-s' || (words[0] === 'su' && words.length <= 2)) { m.root = true; m.cwd = '/root'; continue; }
         if (words[0] === '-l') { const who = words.includes('-U') ? words[words.indexOf('-U') + 1] : m.user; stdin = m.sudoRules(who); continue; }
       }
       if (!words.length) continue;
-      if (cmd.inp) { const r = readFile({ m, user }, cmd.inp, 'bash'); if (r.err) { err += r.err.replace(/^bash: /, 'bash: ') + '\n'; last = 1; break; } stdin = r.text; }
+      const inp = cmd.inpTok && !m.ps ? (expandWord(m, cmd.inpTok, extra)[0] ?? cmd.inp) : cmd.inp;
+      if (inp) { const r = readFile({ m, user }, inp, 'bash'); if (r.err) { E(r.err.replace(/^bash: /, 'bash: ') + '\n'); last = 1; break; } stdin = r.text; }
       const name = words[0];
-      if ((name === 'exit' || name === 'logout') && !m.cmds?.[name]) { if (m.root) { m.root = false; m.cwd = m.users.admin.home; stdin = ''; continue; } stdin = 'logout\n(this is a lab: the session stays open)\n'; continue; }
+      if ((name === 'exit' || name === 'logout') && !m.cmds?.[name]) {
+        if (m.argv?.length) { m.exitReq = parseInt(words[1], 10) || 0; last = m.exitReq; m.lastCode = last; if (stdin) m.stream?.push(['o', stdin]); return { out: out + stdin, err, code: last }; }
+        if (m.root) { m.root = false; m.cwd = m.users.admin.home; stdin = ''; continue; } stdin = 'logout\n(this is a lab: the session stays open)\n'; continue;
+      }
       if (name === 'clear' || (m.ps && /^(cls|clear-host)$/i.test(name))) { extra.clear?.(); stdin = ''; continue; }
       if (name === 'objectives' || name === 'hint' || name === 'submit' || name === 'reset') { stdin = (extra.lab?.(name, words.slice(1)) || ''); continue; }
-      let fn = m.cmds?.[name] || m.cmds?.[name.toLowerCase()] || CMDS[name];
-      if (!fn && name.includes('/')) fn = c => runScript(c, name, extra);
-      if (!fn) { err += `bash: ${name}: command not found\n`; last = 127; stdin = ''; break; }
+      let fn = m.missing?.has(name) ? null : (m.cmds?.[name] || m.cmds?.[name.toLowerCase()] || CMDS[name]);
+      if (!fn && name.includes('/')) fn = (c, a) => runScript(c, name, extra, a);
+      if (!fn) { E(`bash: ${name}: command not found\n`); last = 127; stdin = ''; if (restore) for (const [k, v] of restore) { if (v == null) delete m.vars[k]; else m.vars[k] = v; } break; }
       let r;
+      const st = m.stream; m.stream = null;
       try { r = fn({ m, user }, words.slice(1), stdin); } catch (e) { console.error(e); r = R('', `${name}: something went wrong in the lab simulator (${e.message})`); }
+      m.stream = st;
+      if (restore) for (const [k, v] of restore) { if (v == null) delete m.vars[k]; else m.vars[k] = v; }
       last = r.code || 0;
-      if (r.err && !cmd.errNull) err += r.err.replace(/\n?$/, '\n');
+      if (r.err && !cmd.errNull) E(r.err.replace(/\n?$/, '\n'));
       stdin = r.out || '';
       if (cmd.out) {
-        const a = m.abs(cmd.out);
-        if (cmd.out === '/dev/null') { stdin = ''; continue; }
-        if (!canWriteAt({ m, user: m.who() }, a)) { err += `bash: ${cmd.out}: Permission denied\n`; stdin = ''; last = 1; continue; }
+        const target = cmd.outTok && !m.ps ? (expandWord(m, cmd.outTok, extra)[0] ?? cmd.out) : cmd.out;
+        const a = m.abs(target);
+        if (target === '/dev/null') { stdin = ''; continue; }
+        if (!canWriteAt({ m, user: m.who() }, a)) { E(`bash: ${target}: Permission denied\n`); stdin = ''; last = 1; continue; }
         const n = m.node(a);
-        if (n?.type === 'd') { err += `bash: ${cmd.out}: Is a directory\n`; stdin = ''; continue; }
+        if (n?.type === 'd') { E(`bash: ${target}: Is a directory\n`); stdin = ''; continue; }
         if (n) { n.content = cmd.append ? n.content + stdin : stdin; if (!cmd.append && n.size != null) n.size = stdin.length; } else m.write(a, stdin, { owner: m.who(), group: m.groupsOf(m.who())[0] });
         stdin = '';
       }
     }
-    out += stdin;
+    m.lastCode = last;
+    out += stdin; if (stdin) m.stream?.push(['o', stdin]);
   }
-  m.tick();
-  return { out, err };
+  return { out, err, code: last };
 }
 
 // A path as a command (./hello.sh, /usr/local/bin/x) runs a script: it must exist, be executable
-// and be readable by you; each line then runs like a typed command.
-function runScript(c, name, extra) {
-  const a = c.m.abs(name), n = c.m.node(a);
+// and be readable by you (bash FILE only needs read). Like real bash, a script runs in a child shell:
+// it sees exported variables only, gets its own $1 $2 ..., and its cd and variables vanish when it ends.
+function runScript(c, name, extra, args = [], viaBash) {
+  const m = c.m, a = m.abs(name), n = m.node(a);
   if (!n) return R('', `bash: ${name}: No such file or directory`, 127);
   if (n.type === 'd') return R('', `bash: ${name}: Is a directory`, 126);
-  if (!c.m.can(c.user, a, 1) || !c.m.can(c.user, a, 4)) return R('', `bash: ${name}: Permission denied`, 126);
-  if ((c.depth || 0) > 3) return R('', `bash: ${name}: too many nested scripts`, 1);
-  const h = c.m.history.length; let out = '', err = '';
-  for (const l of lines(n.content)) { const t = l.trim(); if (!t || t.startsWith('#')) continue; const r = runLine(c.m, t, extra); out += r.out; err += r.err; }
-  c.m.history.length = h;
-  return R(out, err.replace(/\n$/, ''), err ? 1 : 0);
+  if ((!viaBash && !m.can(c.user, a, 1)) || !m.can(c.user, a, 4)) return R('', `bash: ${name}: Permission denied`, 126);
+  if (m.argv.length > 6) return R('', `bash: ${name}: too many nested scripts`, 1);
+  const saved = { vars: m.vars, cwd: m.cwd, root: m.root, name: m.scriptName };
+  m.vars = Object.fromEntries([...m.exported].filter(k => saved.vars[k] != null).map(k => [k, saved.vars[k]]));
+  if (c.user === 'root') m.root = true;
+  m.argv.push(args); m.scriptName = name;
+  const r = execText(m, n.content.includes('\n') ? n.content : n.content + '\n', extra);
+  const code = m.exitReq ?? r.code;
+  m.argv.pop(); m.exitReq = null; m.vars = saved.vars; m.cwd = saved.cwd; m.root = saved.root; m.scriptName = saved.name;
+  return R(r.out, r.err.replace(/\n$/, ''), code);
 }
 
 // ── Terminal UI ─────────────────────────────────────────────────────────────
@@ -1001,7 +1433,8 @@ class Terminal {
     if (line.trim()) { this.hist.push(line); this.hi = this.hist.length; }
     this.inp.value = '';
     const r = runLine(this.m, line, { clear: () => { this.out.innerHTML = ''; }, lab: (n, a) => this.opts.lab?.(n, a) });
-    this.print(r.out); this.print(r.err, 't-err');
+    // Print output and errors in the order they happened (falls back to all output, then all errors).
+    if (r.stream?.length) { let buf = '', kind = null; const flush = () => { if (buf) this.print(buf, kind === 'e' ? 't-err' : ''); buf = ''; }; for (const [k, t] of r.stream) { if (k !== kind) { flush(); kind = k; } buf += t; } flush(); } else { this.print(r.out); this.print(r.err, 't-err'); }
     this.prompt();
     this.opts.after?.(line, r);
     this.scroll.scrollTop = this.scroll.scrollHeight;
@@ -1049,5 +1482,5 @@ class Terminal {
   }
 }
 
-window.OpsTerm = { Machine, Terminal, runLine, human, K, M, G, b64e, b64d, inCidr, dirname, basename, CMDS, R, pad, join, lines };
+window.OpsTerm = { Machine, Terminal, runLine, execText, human, K, M, G, b64e, b64d, inCidr, dirname, basename, CMDS, R, pad, join, lines };
 })();

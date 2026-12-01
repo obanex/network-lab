@@ -9,9 +9,9 @@ Everything runs in the browser: no backend, no build step, no dependencies.
 
 ## What's inside
 
-**Learn Linux.** A command-line course for complete beginners: 24 short lessons in six modules (first
+**Learn Linux.** A command-line course for complete beginners: 36 short lessons in nine modules (first
 steps, files and folders, text and pipes, users and permissions, processes and services, around the
-system). Each lesson explains one idea, lists the commands, and gives you tasks in a real terminal that
+system, shell skills, an admin toolkit, and shell scripting up to a backup that cron runs nightly). Each lesson explains one idea, lists the commands, and gives you tasks in a real terminal that
 tick themselves as you work. Stuck? *Show me* reveals the command and *Type it* fills it in. A cheat sheet
 collects every command on one page, and the course ends by pointing you at the Sysadmin cases.
 
@@ -63,8 +63,10 @@ enter the code or open the link on another device and the solved cases merge. (C
 `term.js` implements a small Linux host: a virtual filesystem with owners and modes, users and groups,
 `sudo`, processes, systemd-style services and journals, cron, ufw (first match wins, like the real one),
 routing, DNS and an nginx config checker. The shell supports pipes, redirects, `&&`, `;`, globbing, tab
-completion, history, `$HOME`-style variables, executable scripts (`./hello.sh`), and around 80 commands including `grep`, `awk`, `sort | uniq -c`, `df`, `du`,
-`lsof +L1`, `tree`, `systemctl`, `journalctl`, `ss`, `ip`, `curl`, `ufw`, `crontab`, `rsync` and an in-page `nano`.
+completion, history, variables and `export`, `$(command)` and `$((math))`, brace expansion, aliases, exit
+codes, `if`/`for`/`while`, scripts with arguments that run in their own child shell, symbolic links, and
+around 100 commands including `grep`, `awk`, `sort | uniq -c`, `df`, `du`,
+`lsof +L1`, `tree`, `tar`, `gzip`, `apt`, `useradd`, `systemctl`, `journalctl`, `ss`, `ip`, `curl`, `ufw`, `crontab`, `rsync` and an in-page `nano`.
 
 IT Support cases run in a helpdesk console instead (`itdesk.js`): PowerShell-style cmdlets such as
 `Get-ADUser`, `Unlock-ADAccount`, `Get-PrintJob`, `Add-ADGroupMember`, `Get-MailboxStatistics` and
