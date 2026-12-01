@@ -42,11 +42,17 @@ commands to know, common mistakes and links to the cases that practise them.
 Hardware is drawn front and rear with numbered, clickable parts and per-port tooltips, each with a
 lesson, and every track has a find-the-part quiz.
 
+**Guided or on your own.** Every case has an optional step-by-step guide. Choose *Guide me step by step*
+and the ticket shows one step at a time: what to do and why, the command (with a *Type it* button), what
+to look for in the output, and for file edits the exact change to make. A step moves on by itself when you
+run its command or save the edit; Back and Next step move freely, and *I'll take it from here* switches back
+to solving it yourself. Guided solves earn one star, so there is still a reason to come back and solve it alone.
+
 **Pick up where you left off.** A case in progress is saved as you work: leave, reload or close the
 tab, and the machine is rebuilt exactly as you left it (commands, edited files, hints). Reset starts over.
 
 **Stars and achievements.** Each solve is scored by hints used: none earns three stars, one or two earns
-two. Your best result per case is kept, with time and commands. Twenty achievements reward milestones
+two, a guided solve one. Your best result per case is kept, with time and commands. Twenty achievements reward milestones
 such as a no-hint P1, finishing a track, beating a case's time estimate, or finishing the Linux course.
 
 **Works on phones.** On touch screens the terminal gets a key row with Tab, arrows and the symbols phone
@@ -95,6 +101,7 @@ Then open <http://localhost:8000>.
 | `itdesk.js` | Helpdesk console (cmdlets over a simulated directory) and the IT Support cases |
 | `cases2.js` | Second case batch |
 | `cases3.js` | Third case batch (ten per track) and the eight unlockable levels |
+| `walkthroughs.js` | The step-by-step guide for every case |
 | `guides.js`, `guides2.js` | Field-guide content |
 | `data.js`, `data2.js` | Device catalogues, per-track compare columns and reference tables |
 | `app.js` | Device viewer, lesson, quiz, crimping drill, comparison table |

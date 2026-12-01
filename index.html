@@ -824,6 +824,34 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .lx-pm .lx-bar { flex: 1; min-width: 120px; } .lx-pm .lx-bar > span { background: var(--panel-3); } .lx-pm .lx-bar i { background: var(--lnx); }
 .lx-pm .btn { --acc: var(--lnx); --acc-ink: #ffffff; flex: none; }
 @media (max-width: 560px) { .lx-pt { flex-direction: column; align-items: flex-start; gap: 12px; } .lx-pm { flex-basis: 100%; } }
+
+/* ── Step-by-step guide in the case view ── */
+.gd { display: grid; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
+.gd.on { border-color: color-mix(in srgb, var(--acc) 45%, var(--line)); background: color-mix(in srgb, var(--acc) 6%, var(--panel)); }
+.gd-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 10px; background: var(--panel-3); }
+.gd-mode button { min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: 600 13.5px var(--f-body); cursor: pointer; padding: 4px 8px; }
+.gd-mode button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 3px #0000001f; }
+.gd.on .gd-mode button[aria-pressed="true"] { background: var(--acc); color: var(--acc-ink); }
+.gd-note { font-size: 13px; color: var(--ink-3); }
+.gd-panel { display: grid; gap: 10px; }
+.gd-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; font: 600 12px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--acc); }
+.gd-bar { height: 6px; border-radius: 99px; background: var(--panel-3); overflow: hidden; } .gd-bar i { display: block; height: 100%; background: var(--acc); border-radius: inherit; transition: width .25s; }
+.gd-text { font-size: 15px; color: var(--ink); }
+.gd-cmd { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--term-bg); }
+.gd-cmd code { flex: 1; min-width: 0; background: none; padding: 0; color: var(--term-ok); font-size: 13px; overflow-wrap: anywhere; }
+.gd-cmd .btn { flex: none; }
+.gd-change { padding: 10px 12px; border-radius: 10px; background: var(--warn-soft); color: var(--ink); font-size: 14px; }
+.gd-change .lx-code, .gd-text .lx-code { margin-top: 6px; }
+.gd-times { font: 600 12.5px var(--f-mono); color: var(--acc); }
+.gd-look { font-size: 13.5px; color: var(--ink-2); } .gd-look b { color: var(--ink); }
+.gd-warn { padding: 8px 10px; border-radius: 8px; background: var(--bad-soft); color: var(--ink); font-size: 13.5px; }
+.gd-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.gd-jump { display: none; }
+.gd-off { justify-self: start; background: none; border: 0; padding: 2px 0; color: var(--ink-3); font: 500 13px var(--f-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gd-off:hover { color: var(--acc); }
+.gd-end { font-size: 14.5px; }
+.t-o.t-step code { color: var(--term-ok); background: #ffffff12; }
+@media (max-width: 960px) { .gd-jump { display: inline-flex; } .case .console { scroll-margin-top: 70px; } }
 </style>
 
 <header class="bar">
@@ -866,7 +894,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 
       <section class="ach" id="achievements" aria-labelledby="ach-h">
         <div class="ach-head"><h2 id="ach-h">Achievements</h2><p id="ach-count"></p></div>
-        <p class="ach-how">Stars come from hints: solve a case with none for <span class="stars">★★★</span>, with one or two for <span class="stars">★★☆</span>. Your best result per case is kept, so you can always come back for three.</p>
+        <p class="ach-how">Stars come from hints: solve a case with none for <span class="stars">★★★</span>, with one or two for <span class="stars">★★☆</span>, with the step-by-step guide <span class="stars">★☆☆</span>. Your best result per case is kept, so you can always come back for three.</p>
         <ul class="ach-grid" id="ach-grid"></ul>
       </section>
 
@@ -1034,6 +1062,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 <script src="itdesk.js"></script>
 <script src="cases2.js"></script>
 <script src="cases3.js"></script>
+<script src="walkthroughs.js"></script>
 <script src="guides.js"></script>
 <script src="guides2.js"></script>
 <script src="app.js"></script>

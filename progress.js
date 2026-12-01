@@ -26,7 +26,7 @@ window.OpsProgress = (() => {
   };
 })();
 
-// Best result per case. Stars come from hints: none = 3, one or two = 2, more = 1.
+// Best result per case. Stars come from hints: none = 3, one or two = 2, more = 1. The step-by-step guide = 1.
 window.OpsScores = (() => {
   const KEY = 'ops-scores';
   let mem = {};
@@ -41,7 +41,7 @@ window.OpsScores = (() => {
     totalStars() { return Object.values(read()).reduce((n, s) => n + (valid(s) ? s.stars : 0), 0); },
     record(id, r) {
       const all = { ...read() }, prev = all[id];
-      const run = { stars: starsFor(r.hints), hints: r.hints, secs: Math.max(1, Math.round(r.secs)), cmds: r.cmds, on: new Date().toISOString().slice(0, 10) };
+      const run = { stars: r.guided ? 1 : starsFor(r.hints), hints: r.hints, secs: Math.max(1, Math.round(r.secs)), cmds: r.cmds, on: new Date().toISOString().slice(0, 10), ...(r.guided ? { guided: true } : {}) };
       const best = better(run, prev);
       if (best) { all[id] = run; write(all); }
       emit('ops-scores', 'local');

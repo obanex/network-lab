@@ -732,6 +732,10 @@ function openCase(id, root, opts = {}) {
   const cs = typeof id === 'object' ? id : CASES.find(c => c.id === id); if (!cs) return false;
   id = cs.id;
   const st = { answered: new Set(), hints: 0, solved: !opts.practice && store.get().includes(id), lost: false };
+  // The optional step-by-step guide (walkthroughs.js). Practice runs never have one.
+  const steps = opts.practice ? null : (window.OpsWalk || {})[id] || null;
+  const gd = { on: false, used: false, i: 0, count: 0, warn: '' };
+  const escH = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let m, term, uiEdit;
   // A case in progress is saved as the commands you typed and the files you saved; cases are
   // deterministic, so replaying them rebuilds the same machine when you come back.
@@ -755,6 +759,11 @@ function openCase(id, root, opts = {}) {
         <h1 class="tk-title">${cs.title}</h1>
         <dl class="tk-meta"><div><dt>Host</dt><dd>${cs.host}</dd></div><div><dt>Reported by</dt><dd>${cs.from}</dd></div></dl>
         <div class="tk-body">${cs.ticket.map(p => `<p>${p}</p>`).join('')}</div>
+        ${steps ? `<section class="gd" id="gd" aria-label="How to solve it">
+          <div class="gd-mode" role="group" aria-label="How do you want to solve it?"><button type="button" data-mode="self" aria-pressed="true">Solve it myself</button><button type="button" data-mode="guide" aria-pressed="false">Guide me step by step</button></div>
+          <div class="gd-panel" id="gd-panel" hidden></div>
+          <p class="gd-note" id="gd-note"></p>
+        </section>` : ''}
         <h2 class="tk-h">Checklist <span id="tk-count"></span></h2>
         <ol class="tk-obj" id="tk-obj"></ol>
         <p class="tk-how">${cs.questions?.length ? 'Answer questions in the terminal with <code>submit your-answer</code>. Everything else is checked live as you work.' : 'Every item is checked against the live machine as you work.'}</p>
@@ -786,14 +795,14 @@ function openCase(id, root, opts = {}) {
       tickTime(); runClear();
       let scoreLine = '';
       if (!opts.practice && !replaying) {
-        const r = OpsScores.record(id, { hints: st.hints, secs: run.secs, cmds: run.ev.filter(e => e[0] === 'c').length });
-        const what = `${r.run.hints ? `${r.run.hints} hint${r.run.hints === 1 ? '' : 's'}` : 'no hints'} · ${mins(r.run.secs)} · ${r.run.cmds} commands`;
+        const r = OpsScores.record(id, { hints: st.hints, secs: run.secs, cmds: run.ev.filter(e => e[0] === 'c').length, guided: gd.used });
+        const what = `${r.run.guided ? 'with the step-by-step guide' : r.run.hints ? `${r.run.hints} hint${r.run.hints === 1 ? '' : 's'}` : 'no hints'} · ${mins(r.run.secs)} · ${r.run.cmds} commands`;
         scoreLine = ` ${stars(r.run.stars)} ${what}${r.improved ? ' · <b>new best</b>' : ''}`;
         paintScore(r.run.secs <= cs.minutes * 60 ? 'Faster than the estimate.' : '');
       }
       if (!st.solved && !opts.practice) { st.solved = true; store.add(id); }
       term?.printHTML((opts.practice ? '<b>✔ Every task is done.</b> Reset the machine to practise again.' : `<b>✔ All checks pass.</b> Ticket ${cs.no} can be closed. Read the debrief in the ticket.`) + (scoreLine ? `<br>${scoreLine}` : ''), 't-ok');
-      if (!opts.practice && !replaying) window.dispatchEvent(new CustomEvent('ops-solved', { detail: { id, secs: run.secs, hints: st.hints, minutes: cs.minutes, sev: cs.sev } }));
+      if (!opts.practice && !replaying) window.dispatchEvent(new CustomEvent('ops-solved', { detail: { id, secs: run.secs, hints: st.hints, guided: gd.used, minutes: cs.minutes, sev: cs.sev } }));
     }
   };
   const lab = (name, args) => {
@@ -817,14 +826,81 @@ function openCase(id, root, opts = {}) {
   };
   const paintScore = extra => {
     const b = OpsScores.get()[id], el = root.querySelector('#tk-score'); if (!el) return;
-    el.innerHTML = b ? `<p>${stars(b.stars)} <b>Your best:</b> ${b.hints ? `${b.hints} hint${b.hints === 1 ? '' : 's'}` : 'no hints'}, ${mins(b.secs)}, ${b.cmds} commands.${b.stars < 3 ? ' Solve it with no hints for three stars.' : ''}${extra ? ' ' + extra : ''}</p>` : '';
+    el.innerHTML = b ? `<p>${stars(b.stars)} <b>Your best:</b> ${b.guided ? 'with the step-by-step guide' : b.hints ? `${b.hints} hint${b.hints === 1 ? '' : 's'}` : 'no hints'}, ${mins(b.secs)}, ${b.cmds} commands.${b.stars < 3 ? (b.guided ? ' Solve it on your own for up to three stars.' : ' Solve it with no hints for three stars.') : ''}${extra ? ' ' + extra : ''}</p>` : '';
   };
+
+  // ── Step-by-step guide ──────────────────────────────────────────────────────
+  // Each step moves on by itself when you run its command (or save the edit it describes);
+  // Back and Next step let you move freely. A run counts as guided once you run a command with it on.
+  const GPREF = 'ops-guide-pref';
+  const pref = () => { try { return localStorage.getItem(GPREF); } catch (e) { return null; } };
+  const setPref = v => { try { localStorage.setItem(GPREF, v); } catch (e) { /* storage blocked */ } };
+  const gsave = () => { run.g = { on: gd.on, used: gd.used, i: gd.i, count: gd.count }; if (!replaying && !st.justSolved) runSave(); };
+  const sameCmd = (a, b) => { const n = x => x.trim().replace(/\s+/g, ' '); return m?.ps ? n(a).toLowerCase() === n(b).toLowerCase() : n(a) === n(b); };
+  const flat = t => String(t).split('\n').map(x => x.trim()).filter(Boolean).join('\n');
+  const one = '<span class="stars s1" aria-label="1 of 3 stars">★☆☆</span>';
+  const stepNote = () => { if (replaying || !gd.on || !steps?.[gd.i] || !term) return; const s = steps[gd.i]; term.printHTML(`<b>Step ${gd.i + 1} of ${steps.length}</b> · ${s.text.replace(/<pre[\s\S]*?<\/pre>/g, ' ')} <code>${escH(s.cmd)}</code>`, 't-note t-step'); };
+  const renderGuide = () => {
+    const box = root.querySelector('#gd'); if (!box) return;
+    box.classList.toggle('on', gd.on);
+    box.querySelectorAll('.gd-mode [data-mode]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'guide') === gd.on)));
+    const panel = root.querySelector('#gd-panel');
+    root.querySelector('#gd-note').innerHTML = gd.on
+      ? (gd.used ? `This run is guided, so solving it earns ${one}. Solve it on your own another time for up to three.` : `Guided solves earn ${one}. Switch back before you run anything to keep full stars.`)
+      : (gd.used ? `You used the guide on this run, so it counts as guided (${one}).` : `Stuck, or new to this? The guide walks you through every step. Guided solves earn ${one}.`);
+    panel.hidden = !gd.on;
+    if (!gd.on) return;
+    const s = steps[gd.i];
+    if (!s) { panel.innerHTML = `<p class="gd-end"><b>That was the last step.</b> ${allObj().every(o => o.done) ? 'Every check passes: read the debrief below.' : 'If a check is still open, look at the checklist, or go back a step.'}</p><div class="gd-nav"><button type="button" class="btn ghost sm" data-g="prev">Back</button></div>`; return; }
+    const left = s.times ? s.times - gd.count : 0;
+    panel.innerHTML = `<div class="gd-head"><b>Step ${gd.i + 1} of ${steps.length}</b><span class="gd-bar" aria-hidden="true"><i style="width:${gd.i / steps.length * 100}%"></i></span></div>
+      <p class="gd-text">${s.text}</p>
+      <div class="gd-cmd"><code>${escH(s.cmd)}</code><button type="button" class="btn sm" data-g="type">Type it</button></div>
+      ${s.change ? `<div class="gd-change"><b>In the editor:</b> ${s.change}</div>` : ''}
+      ${s.times ? `<p class="gd-times">Run it ${left} more time${left === 1 ? '' : 's'}.</p>` : ''}
+      ${s.look ? `<p class="gd-look"><b>Look for:</b> ${s.look}</p>` : ''}
+      ${gd.warn ? `<p class="gd-warn" role="status">${gd.warn}</p>` : ''}
+      <div class="gd-nav"><button type="button" class="btn ghost sm" data-g="prev"${gd.i ? '' : ' disabled'}>Back</button><button type="button" class="btn ghost sm" data-g="next">Next step</button><button type="button" class="btn ghost sm gd-jump" data-g="jump">Terminal ↓</button></div>
+      <button type="button" class="gd-off" data-mode="self">I’ll take it from here</button>`;
+  };
+  const go = i => { gd.i = Math.max(0, Math.min(steps.length, i)); gd.count = 0; gd.warn = ''; gd.base = null; gsave(); renderGuide(); stepNote(); };
+  const setMode = on => { if (gd.on === on) return; gd.on = on; gd.warn = ''; setPref(on ? 'guide' : 'self'); gsave(); renderGuide(); if (on) stepNote(); };
+  const guideAfter = line => {
+    if (!steps || !gd.on || replaying || line === '(editor)') return;
+    gd.used = true;
+    const s = steps[gd.i];
+    if (s && !s.apply && sameCmd(line, s.cmd)) { if (s.times && ++gd.count < s.times) { gsave(); renderGuide(); return; } go(gd.i + 1); return; }
+    gsave(); renderGuide();
+  };
+  const guideSaved = (before, after) => {
+    if (!steps || !gd.on || replaying) return;
+    const s = steps[gd.i]; if (!s?.apply) return;
+    // Compare with the file as it was when this step began, so a wrong save can be corrected.
+    gd.base ??= before;
+    if (flat(s.apply(gd.base)) === flat(after) || flat(s.apply(before)) === flat(after)) go(gd.i + 1);
+    else { gd.warn = 'Saved, but the file doesn’t match the change above yet. Open it again to fix it, or press Next step if you did it another way.'; renderGuide(); }
+  };
+  root.querySelector('#gd')?.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.mode) setMode(b.dataset.mode === 'guide');
+    const g = b.dataset.g;
+    if (g === 'type') { const inp = root.querySelector('.t-in'); if (inp && !inp.disabled && steps[gd.i]) { inp.value = steps[gd.i].cmd; inp.focus({ preventScroll: true }); inp.setSelectionRange(inp.value.length, inp.value.length); if (matchMedia('(max-width: 960px)').matches) root.querySelector('.console').scrollIntoView({ block: 'start' }); } }
+    if (g === 'next') go(gd.i + 1);
+    if (g === 'prev') go(gd.i - 1);
+    if (g === 'jump') { root.querySelector('.console').scrollIntoView({ block: 'start' }); root.querySelector('.t-in')?.focus({ preventScroll: true }); }
+  });
   const boot = resume => {
     const saved = resume === true ? runLoad() : null;
     if (!saved) runClear();
     // Hints already seen still count after a reset or a resume.
     if (resume === true) st.hints = saved?.hints0 || 0;
     run = { v: 1, ev: [], secs: saved?.secs || 0, hints0: st.hints }; lastAt = Date.now();
+    if (steps) {
+      const g = saved?.g;
+      if (g) Object.assign(gd, { on: !!g.on, used: !!g.used, i: g.i || 0, count: g.count || 0 });
+      else { if (resume === true) gd.on = pref() === 'guide'; gd.i = 0; gd.count = 0; }
+      gd.warn = ''; run.g = { on: gd.on, used: gd.used, i: gd.i, count: gd.count };
+    }
     m = new Machine({ hostname: cs.host });
     cs.setup(m);
     if (!m.node('/etc/passwd')) m.write('/etc/passwd', m.passwd());
@@ -838,6 +914,7 @@ function openCase(id, root, opts = {}) {
       after: line => {
         if (line !== '(editor)') note(['c', line]);
         renderObj();
+        guideAfter(line);
         if (m.flags.lockedOut && !st.lost) { st.lost = true; root.querySelector('#con-lost').hidden = false; body.querySelector('.t-in').disabled = true; }
       },
     });
@@ -846,7 +923,7 @@ function openCase(id, root, opts = {}) {
     st.justSolved = allObj().every(o => o.done);
     // Saving a file in the editor is recorded too, so it can be replayed.
     uiEdit = m.ui.edit;
-    const recordEdit = o => uiEdit({ ...o, save: t => { const msg = o.save(t); note(['s', t]); return msg; } });
+    const recordEdit = o => uiEdit({ ...o, save: t => { const msg = o.save(t); note(['s', t]); guideSaved(o.text, t); return msg; } });
     m.ui.edit = recordEdit;
     if (saved?.ev.length) {
       replaying = true; let pending = null;
@@ -867,6 +944,7 @@ function openCase(id, root, opts = {}) {
     }
     renderObj();
     if (st.solved) paintScore('');
+    if (steps) { if (saved?.g) Object.assign(gd, { i: saved.g.i || 0, count: saved.g.count || 0 }); renderGuide(); stepNote(); }
     setTimeout(() => body.querySelector('.t-in')?.focus({ preventScroll: true }), 50);
   };
   root.querySelector('#tk-hint').addEventListener('click', () => { const t = lab('hint'); term.print(t, 't-note'); note(['h']); });

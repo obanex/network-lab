@@ -21,9 +21,9 @@ const LX = OpsLinuxData.LESSONS.length;
 const LIST = [
   ['lx-first', 'Hello, shell', 'Finish your first Linux lesson.', '>_', 'lnx', c => c.lx >= 1],
   ['first', 'First ticket', 'Solve your first case.', '1', 'brand', c => c.n >= 1],
-  ['clean', 'No hints needed', 'Solve a case without opening a single hint.', '✦', 'gold', c => c.runs.some(r => r.hints === 0)],
-  ['fast', 'Beat the clock', 'Solve a case faster than its time estimate.', '⏱', 'brand', c => c.runs.some(r => r.secs <= r.cs.minutes * 60)],
-  ['calm', 'Cool under pressure', 'Solve a P1 incident with no hints.', 'P1', 'sec', c => c.runs.some(r => r.cs.sev === 'P1' && r.hints === 0)],
+  ['clean', 'No hints needed', 'Solve a case without opening a single hint.', '✦', 'gold', c => c.runs.some(r => r.hints === 0 && !r.guided)],
+  ['fast', 'Beat the clock', 'Solve a case on your own, faster than its time estimate.', '⏱', 'brand', c => c.runs.some(r => !r.guided && r.secs <= r.cs.minutes * 60)],
+  ['calm', 'Cool under pressure', 'Solve a P1 incident with no hints.', 'P1', 'sec', c => c.runs.some(r => r.cs.sev === 'P1' && r.hints === 0 && !r.guided)],
   ['allround', 'All-rounder', 'Solve a case in every track.', '4', 'brand', c => ['it', 'sys', 'net', 'sec'].every(t => solvedWhere(c, x => x.track === t) > 0)],
   ['five', 'Shift done', 'Solve 5 cases.', '5', 'brand', c => c.n >= 5, c => `${Math.min(c.n, 5)}/5`],
   ['twenty', 'Halfway there', 'Solve 20 cases.', '20', 'brand', c => c.n >= 20, c => `${Math.min(c.n, 20)}/20`],
