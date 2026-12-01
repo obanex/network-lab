@@ -11,7 +11,7 @@ sys: [
     ],
     commands: [['ls -la /etc/nginx', 'list everything, including hidden files'], ['cat -n FILE', 'show a file with line numbers'], ['find /var -name "*.log" -size +100M', 'find big log files'], ['stat FILE', 'owner, permissions and size'], ['file FILE', 'what kind of file it really is']],
     mistakes: ['Editing a file under /usr instead of its override in /etc: updates will overwrite it.', 'Storing app secrets inside /var/www, where the web server can serve them.', 'Assuming /tmp survives a reboot.'],
-    cases: ['nginx-down', 'leaky-web'] },
+    cases: ['nginx-down', 'leaky-web', 'net-hosts'] },
   { id: 'perms', title: 'Permissions and ownership', kicker: 'Who may do what',
     summary: 'Every file has an owner, a group and three sets of rwx bits. Almost every “Permission denied” is solved by reading them.',
     sections: [
@@ -22,7 +22,7 @@ sys: [
     ],
     commands: [['ls -la DIR', 'see owners and modes'], ['id USER', 'what groups a user is in'], ['sudo chown user:group PATH', 'change owner and group (-R for a tree)'], ['sudo chmod 750 DIR', 'set permissions exactly'], ['chmod g+w DIR', 'add group write'], ['sudo -u USER CMD', 'test as that user'], ['find /var/www -perm -o+w', 'find world-writable files']],
     mistakes: ['<code>chmod 777</code> to “make it work”: it gives every account and every compromised service write access.', 'Fixing a file but not the directories above it (missing x).', 'Running services as root because permissions were inconvenient.'],
-    cases: ['permissions'] },
+    cases: ['permissions', 'ssh-keys'] },
   { id: 'services', title: 'Processes and services', kicker: 'systemd, signals, journals',
     summary: 'Long-running programs are systemd services. You start, stop and inspect them with systemctl, and read what they said with journalctl.',
     sections: [
@@ -44,7 +44,7 @@ sys: [
     ],
     commands: [['df -h', 'free space per filesystem'], ['sudo du -sh /var/*', 'size of each directory'], ['du -h --max-depth=1 DIR | sort -h', 'biggest subdirectories last'], ['sudo lsof +L1', 'deleted files still held open'], ['sudo truncate -s 0 FILE', 'empty a file in place'], ['ls -lhS DIR', 'files sorted by size']],
     mistakes: ['<code>rm</code> on an open log and wondering why nothing changed.', 'Deleting backups to make room while the real cause keeps growing.', 'No disk alert below 100%.'],
-    cases: ['disk-full'] },
+    cases: ['disk-full', 'inodes'] },
   { id: 'cron', title: 'Scheduling with cron', kicker: 'Jobs that run themselves',
     summary: 'Cron runs commands on a schedule. It is simple, reliable, and a favourite place for both runaway jobs and attackers to hide.',
     sections: [
@@ -55,7 +55,7 @@ sys: [
     ],
     commands: [['crontab -l', 'your scheduled jobs'], ['sudo crontab -u USER -l', 'another user’s jobs'], ['sudo crontab -u USER -e', 'edit them'], ['ls /etc/cron.d', 'system-wide jobs'], ['flock -n LOCK CMD', 'prevent overlapping runs']],
     mistakes: ['Schedules shorter than the job’s run time.', 'Never checking other users’ crontabs during an investigation.', 'Relying on PATH: cron uses a minimal environment, so use full paths.'],
-    cases: ['runaway', 'break-in'] },
+    cases: ['runaway', 'break-in', 'cron-path'] },
   { id: 'logs', title: 'Reading logs like a pro', kicker: 'grep, awk, sort, uniq',
     summary: 'Five small tools, chained with pipes, answer almost any question a log can answer.',
     sections: [
@@ -79,7 +79,7 @@ sec: [
     ],
     commands: [['last; who', 'recent and current logins'], ['sudo grep Accepted /var/log/auth.log', 'successful SSH logins'], ['ps aux --sort=-%cpu | head', 'what is running hot'], ['sudo ss -tnp', 'live connections and their processes'], ['for u in $(cut -d: -f1 /etc/passwd); do sudo crontab -u $u -l; done', 'every user’s cron jobs'], ['find / -mmin -60 -type f', 'files changed in the last hour']],
     mistakes: ['Wiping the server before understanding how they got in, then getting breached the same way.', 'Trusting a box after root was compromised: rebuild it.', 'Forgetting to rotate secrets the attacker could read.'],
-    cases: ['break-in', 'leaky-web'] },
+    cases: ['break-in', 'leaky-web', 'sec-webshell', 'sec-rogue'] },
   { id: 'ssh', title: 'Hardening SSH', kicker: 'The front door',
     summary: 'Every internet-facing SSH server is attacked within minutes. Keys instead of passwords make guessing pointless.',
     sections: [
@@ -90,7 +90,7 @@ sec: [
     ],
     commands: [['ssh-keygen -t ed25519', 'make a key pair (on your laptop)'], ['ssh-copy-id user@host', 'install your public key'], ['sudo nano /etc/ssh/sshd_config', 'edit server settings'], ['sudo sshd -t', 'check the config for errors'], ['sudo systemctl reload ssh', 'apply without dropping sessions'], ['cat ~/.ssh/authorized_keys', 'keys allowed into an account']],
     mistakes: ['Disabling passwords before your own key works.', 'Editing sshd_config and forgetting to reload.', 'Never reviewing authorized_keys: attackers add their own.'],
-    cases: ['ssh-brute', 'break-in'] },
+    cases: ['ssh-brute', 'break-in', 'ssh-keys'] },
   { id: 'firewall', title: 'Host firewalls', kicker: 'Default deny, in order',
     summary: 'A host firewall decides which connections reach your services. Two rules of thumb prevent most mistakes.',
     sections: [
@@ -112,7 +112,7 @@ sec: [
     ],
     commands: [['grep -i "union\\|%27" access.log', 'injection attempts'], ['grep -E "\\.env|\\.git" access.log', 'secret-file probes'], ["awk '$9 == 200' access.log", 'only successful requests'], ["awk '{print $1}' access.log | sort | uniq -c | sort -rn", 'noisiest clients'], ['curl -I http://localhost/.env', 'check what you serve']],
     mistakes: ['Only looking at errors: a successful attack returns 200.', 'Blocking the attacker’s IP and leaving the vulnerable code in place.', 'Not rotating keys after they were served publicly.'],
-    cases: ['sqli-logs', 'leaky-web'] },
+    cases: ['sqli-logs', 'leaky-web', 'sec-webshell'] },
   { id: 'phishing', title: 'Phishing and email authentication', kicker: 'SPF, DKIM, DMARC',
     summary: 'Most breaches still start with an email. Headers tell you what the pretty view hides.',
     sections: [
@@ -134,7 +134,7 @@ sec: [
     ],
     commands: [['sudo crontab -u USER -l', 'a user’s jobs'], ['ls -la /tmp /dev/shm', 'hidden working directories'], ['ps aux --sort=-%cpu', 'resource hogs'], ['cat /home/*/.ssh/authorized_keys', 'every allowed key'], ['awk -F: \'$3 == 0\' /etc/passwd', 'accounts with root UID'], ['echo BLOB | base64 -d', 'decode obfuscated commands']],
     mistakes: ['Removing the obvious malware and missing the cron job that reinstalls it.', 'Deleting authorized_keys entirely and breaking legitimate automation.', 'Locking a password and assuming cron jobs stop (they do not).'],
-    cases: ['break-in'] },
+    cases: ['break-in', 'sec-rogue', 'sec-redis'] },
 ],
 net: [
   { id: 'layers', title: 'Layers, in practice', kicker: 'Where a failure lives',
@@ -169,7 +169,7 @@ net: [
     ],
     commands: [['cat /etc/resolv.conf', 'which resolver you use'], ['nslookup NAME', 'quick lookup'], ['dig NAME +short', 'just the answer'], ['dig @1.1.1.1 NAME', 'ask a specific server'], ['getent hosts NAME', 'what the system resolves, hosts file included']],
     mistakes: ['Fixing resolv.conf by hand and having netplan undo it.', 'Forgetting TTLs: a changed record may take hours to be seen everywhere.'],
-    cases: ['no-internet'] },
+    cases: ['no-internet', 'net-hosts', 'net-ntp'] },
   { id: 'routing', title: 'Routing and NAT', kicker: 'How packets leave the building',
     summary: 'Routers forward packets between networks using a table. NAT lets a whole private network share one public address.',
     sections: [
@@ -180,7 +180,7 @@ net: [
     ],
     commands: [['ip route', 'the routing table'], ['sudo ip route add default via GW', 'add a default route now'], ['sudo netplan apply', 'apply persistent config'], ['traceroute -n HOST', 'list the hops']],
     mistakes: ['Fixing the route live and never persisting it.', 'Two default routes with no metric to choose between them.'],
-    cases: ['no-internet'] },
+    cases: ['no-internet', 'net-failover'] },
   { id: 'ports', title: 'Ports, sockets and firewalls', kicker: 'Refused vs timed out',
     summary: 'A service is reachable only if it listens on the right address and nothing in between drops the traffic.',
     sections: [
@@ -191,6 +191,6 @@ net: [
     ],
     commands: [['sudo ss -tlnp', 'what listens, where, and which process'], ['nc -zv HOST PORT', 'can I open a TCP connection?'], ['curl -v http://HOST:PORT/', 'full request with details'], ['sudo ufw status numbered', 'firewall rules in order']],
     mistakes: ['Opening the firewall when the service is bound to localhost.', 'Binding to 0.0.0.0 and forgetting the firewall entirely.'],
-    cases: ['port-closed'] },
+    cases: ['port-closed', 'sec-redis'] },
 ],
 };

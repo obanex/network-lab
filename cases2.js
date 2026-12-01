@@ -174,10 +174,10 @@ server {
         c.m.write(out, '', { owner: 'backup', group: 'backup', size: 20 });
         const e = pg ? 'WARNING: password file "/var/lib/backup/.pgpass" has group or world access; permissions should be u=rw (0600) or less\npg_dump: error: connection to server at "db-01" (10.0.5.10), port 5432 failed: fe_sendauth: no password supplied' : 'pg_dump: error: connection to server at "db-01" (10.0.5.10), port 5432 failed: fe_sendauth: no password supplied';
         if (strict) { c.m.flags.failedLoudly = true; return R('', e + '\nbackup FAILED (exit 1)', 1); }
-        return R(`Sat Nov 30 03:20:11 UTC 2026 backup OK: ${out}\n`, e, 0);
+        return R(`Mon Nov 30 03:20:11 UTC 2026 backup OK: ${out}\n`, e, 0);
       }
       c.m.write(out, '', { owner: 'backup', group: 'backup', size: 1.41 * G }); c.m.flags.goodToday = true;
-      return R(`Sat Nov 30 03:20:44 UTC 2026 backup OK: ${out}\n`);
+      return R(`Mon Nov 30 03:20:44 UTC 2026 backup OK: ${out}\n`);
     };
     m.cmds = { '/usr/local/bin/backup.sh': run, 'backup.sh': run };
     m.cmds['backup.sh'].help = 'the backup script';
@@ -278,7 +278,7 @@ server {
     spawn(m);
     m.crontabs['svc-scan'] = '# m h  dom mon dow   command\n*/5 * * * * /tmp/.x/svc-update --path /srv/share --ext .locked >/dev/null 2>&1\n';
     m.write('/var/log/auth.log', 'Nov 30 02:47:02 files-02 sshd[8812]: Accepted password for svc-scan from 10.0.6.77 port 50211 ssh2\nNov 30 02:47:02 files-02 sshd[8812]: pam_unix(sshd:session): session opened for user svc-scan(uid=1100)\nNov 30 02:58:40 files-02 sshd[9921]: Accepted publickey for admin from 10.0.5.99 port 51022 ssh2\n', { group: 'adm', mode: 0o640 });
-    m.lastLog.unshift('svc-scan pts/1        10.0.6.77        Sat Nov 30 02:47   still logged in');
+    m.lastLog.unshift('svc-scan pts/1        10.0.6.77        Mon Nov 30 02:47   still logged in');
     m.sessions.push({ user: 'svc-scan', tty: 'pts/1', from: '10.0.6.77', at: '02:47' });
     m.service('smbd', { desc: 'Samba SMB Daemon', cmd: '/usr/sbin/smbd --foreground --no-process-group', procName: 'smbd', listen: [{ proto: 'tcp', addr: '0.0.0.0', port: 445 }] });
     m.onTick = mm => {

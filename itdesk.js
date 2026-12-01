@@ -59,7 +59,7 @@ function desk(m, o = {}) {
     const pickers = { lockedout: u => u.lockedOut, accountdisabled: u => !u.enabled, passwordexpired: u => u.pwdExpired };
     const k = Object.keys(pickers).find(x => named[x]); if (!k) return psErr('Search-ADAccount', 'Use -LockedOut, -AccountDisabled or -PasswordExpired.');
     const hits = Object.values(m.ad.users).filter(pickers[k]);
-    return R(hits.length ? fmtList(hits.map(u => ({ Name: u.name, SamAccountName: u.sam, Enabled: u.enabled ? 'True' : 'False', LockedOut: u.lockedOut ? 'True' : 'False', PasswordExpired: u.pwdExpired ? 'True' : 'False', LastLogonDate: u.lastLogon || '' }))) : '');
+    return R(hits.length ? fmtList(hits.map(u => ({ Name: u.name, SamAccountName: u.sam, Description: u.desc || '', Enabled: u.enabled ? 'True' : 'False', LockedOut: u.lockedOut ? 'True' : 'False', PasswordExpired: u.pwdExpired ? 'True' : 'False', LastLogonDate: u.lastLogon || '' }))) : '');
   });
   const identities = (named, pos, stdin) => { const ids = [named.identity || pos[0]].filter(Boolean); if (!ids.length && stdin) for (const l of lines(stdin)) { const mm = /^SamAccountName\s*:\s*(\S+)/.exec(l); if (mm) ids.push(mm[1]); } return ids; };
   reg('Unlock-ADAccount', 'unlock an account: Unlock-ADAccount jdoe', (c, a, stdin) => {
@@ -404,5 +404,5 @@ const IT = [
 },
 ];
 OpsCases.CASES.push(...IT);
-window.OpsDesk = { desk, psArgs };
+window.OpsDesk = { desk, psArgs, staff, person, groups, fmtList, fmtTable, psErr, sam, truthy, secret, complex };
 })();

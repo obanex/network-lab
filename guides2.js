@@ -12,7 +12,7 @@ G.it = [
     ],
     commands: [['Get-ADUser jdoe -Properties *', 'everything about an account'], ['Search-ADAccount -LockedOut', 'who is locked out right now'], ['Get-EventLog -LogName Security -InstanceId 4740', 'lockout events and their caller'], ['Unlock-ADAccount jdoe', 'unlock without changing the password'], ['Set-ADAccountPassword jdoe -Reset -NewPassword (…)', 'set a temporary password'], ['Set-ADUser jdoe -ChangePasswordAtLogon $true', 'force a change at next sign-in']],
     mistakes: ['Unlocking before removing the source, then taking the same call ten minutes later.', 'Resetting passwords without verifying who is asking.', 'Reading a new password out to the user and leaving it permanent.'],
-    cases: ['it-lockout', 'it-newstarter'] },
+    cases: ['it-lockout', 'it-newstarter', 'it-compromised'] },
   { id: 'printing', title: 'Printers and print queues', kicker: 'The spooler, explained',
     summary: 'Printing breaks in three places: the device, the network path, and the server queue. The queue is the one you can fix from your desk.',
     sections: [
@@ -34,7 +34,7 @@ G.it = [
     ],
     commands: [['New-ADUser -Name … -SamAccountName … -Path …', 'create an account'], ['Get-ADPrincipalGroupMembership jdoe', 'a user’s groups'], ['Add-ADPrincipalGroupMembership jdoe -MemberOf A,B', 'add several groups'], ['Remove-ADGroupMember GROUP -Members jdoe', 'take one away'], ['Disable-ADAccount jdoe', 'leaver: switch off sign-in']],
     mistakes: ['Copying admin rights from a template user.', 'Leaving movers in their old team’s groups.', 'Deleting a leaver’s account on day one and losing their mailbox and files.'],
-    cases: ['it-newstarter'] },
+    cases: ['it-newstarter', 'it-offboard', 'it-licence'] },
   { id: 'shares', title: 'File shares and permissions', kicker: 'Share, NTFS and groups',
     summary: 'Windows file shares have two permission layers. Knowing which one blocks a user turns a guessing game into a one-line fix.',
     sections: [
@@ -56,7 +56,7 @@ G.it = [
     ],
     commands: [['Get-MailboxStatistics jdoe', 'size and send/receive status'], ['Get-MailboxFolderStatistics jdoe', 'size per folder'], ['Enable-Mailbox jdoe -Archive', 'turn on the online archive'], ['Start-ManagedFolderAssistant jdoe', 'apply retention now'], ['Get-MobileDevice -Mailbox jdoe', 'devices syncing this mailbox']],
     mistakes: ['Deleting a user’s mail to free space.', 'Raising quotas past what the licence allows.', 'Ignoring phones when chasing lockouts.'],
-    cases: ['it-mailbox', 'it-lockout'] },
+    cases: ['it-mailbox', 'it-lockout', 'it-offboard', 'it-compromised'] },
   { id: 'endpoint', title: 'BitLocker and verifying callers', kicker: 'Social engineering at the helpdesk',
     summary: 'The helpdesk holds keys to everything: passwords, recovery keys, access. That makes it the favourite target for attackers who prefer to ask nicely.',
     sections: [
@@ -67,7 +67,7 @@ G.it = [
     ],
     commands: [['Get-ADUser jdoe -Properties MobilePhone,Manager', 'who to call back'], ['Get-ADComputer NAME -Properties ManagedBy', 'who the device belongs to'], ['Get-BitLockerRecoveryKey -ComputerName NAME', 'stored recovery keys'], ['manage-bde -protectors -disable C: -RebootCount 1', 'suspend for one reboot (on the device)']],
     mistakes: ['Reading a key to an unverified caller under time pressure.', 'Matching only the first characters of the Key ID.', 'Leaving a disclosed key valid.'],
-    cases: ['it-bitlocker'] },
+    cases: ['it-bitlocker', 'it-mfa'] },
 ];
 G.sys.push(
   { id: 'tls', title: 'TLS certificates', kicker: 'Expiry, renewal, reload',
@@ -91,7 +91,7 @@ G.sys.push(
     ],
     commands: [['free -h', 'memory overview'], ['ps aux --sort=-%mem | head', 'biggest memory users'], ['sudo dmesg | grep -i "out of memory"', 'OOM kills'], ['journalctl -u NAME', 'a service’s restarts'], ['systemctl show NAME -p NRestarts', 'how many times systemd restarted it']],
     mistakes: ['Assuming a crash is an application bug before checking the kernel log.', 'Resizing a server without resizing what runs on it.', 'Letting Restart=always hide a crash loop.'],
-    cases: ['oom'] },
+    cases: ['oom', 'cron-path'] },
   { id: 'backups', title: 'Backups you can trust', kicker: '3-2-1 and restore tests',
     summary: 'The only backup that counts is one you have restored. Everything else is a hope with a timestamp.',
     sections: [
@@ -115,7 +115,7 @@ G.sec.push(
     ],
     commands: [['sudo -l -U USER', 'what USER may run with sudo'], ['find / -perm -4000 -type f', 'SUID files'], ['chmod u-s FILE', 'remove the SUID bit'], ['sudo visudo -c', 'validate sudo configuration'], ['ls -l /etc/sudoers.d', 'drop-in sudo rules']],
     mistakes: ['“Temporary” NOPASSWD ALL rules that never get removed.', 'SUID wrappers around tools that can spawn a shell.', 'Deleting every sudoers file to be safe and breaking deploys.'],
-    cases: ['sudo-esc'] },
+    cases: ['sudo-esc', 'sec-rogue'] },
   { id: 'ransomware', title: 'Responding to ransomware', kicker: 'Contain, evict, restore',
     summary: 'Speed matters, but order matters more. Restoring while the encryptor still runs just feeds it.',
     sections: [
@@ -139,7 +139,7 @@ G.net.push(
     ],
     commands: [['ethtool eth0', 'negotiated speed and duplex'], ['sudo ethtool -s eth0 autoneg on', 'let it negotiate'], ['ip -s link show eth0', 'error and collision counters'], ['iperf3 -c HOST', 'measure real throughput']],
     mistakes: ['Forcing speed and duplex on one side only.', 'Fixing it live and leaving a config that forces it back.'],
-    cases: ['slow-link'] },
+    cases: ['slow-link', 'net-vlan', 'net-mtu'] },
   { id: 'arp', title: 'ARP and IP conflicts', kicker: 'Two devices, one address',
     summary: 'On a LAN, IP addresses are only labels until ARP maps them to hardware. Two devices claiming the same label take turns being reachable.',
     sections: [

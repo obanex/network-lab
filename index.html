@@ -644,7 +644,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .row.locked .st { color: var(--ink-3); }
 .flap.dim i { color: var(--ink-3); }
 .prog { margin-top: 22px; display: grid; gap: 8px; max-width: 460px; }
-.prog-segs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.prog-segs { display: grid; grid-template-columns: repeat(var(--levels, 8), 1fr); gap: 4px; }
 .seg-l { height: 8px; border-radius: 4px; background: var(--panel-3); overflow: hidden; outline: 1px dashed var(--line-2); outline-offset: -1px; }
 .seg-l.open { outline: 0; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .seg-l i { display: block; height: 100%; background: linear-gradient(90deg, var(--it), var(--net), var(--sec)); }
@@ -836,6 +836,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 <script src="cases.js"></script>
 <script src="itdesk.js"></script>
 <script src="cases2.js"></script>
+<script src="cases3.js"></script>
 <script src="guides.js"></script>
 <script src="guides2.js"></script>
 <script src="app.js"></script>

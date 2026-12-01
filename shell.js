@@ -43,7 +43,7 @@ function progressHTML() {
   const done = solved().size, open = OpsCases.unlockedLevels(), total = LEVELS.length * 5;
   const toNext = open < LEVELS.length ? 5 * open - done : 0;
   return `<div class="prog" role="group" aria-label="Progress">
-    <div class="prog-segs">${LEVELS.map((lv, i) => { const n = lv.ids.filter(id => solved().has(id)).length; return `<span class="seg-l${i < open ? ' open' : ''}" title="Level ${i + 1}: ${lv.name}"><i style="width:${n / 5 * 100}%"></i></span>`; }).join('')}</div>
+    <div class="prog-segs" style="--levels:${LEVELS.length}">${LEVELS.map((lv, i) => { const n = lv.ids.filter(id => solved().has(id)).length; return `<span class="seg-l${i < open ? ' open' : ''}" title="Level ${i + 1}: ${lv.name}"><i style="width:${n / 5 * 100}%"></i></span>`; }).join('')}</div>
     <p><b>Level ${open} of ${LEVELS.length}</b> unlocked · ${done}/${total} solved${toNext > 0 ? ` · ${toNext} more to open Level ${open + 1}` : open === LEVELS.length && done < total ? ' · every level is open' : done === total ? ' · all cases solved' : ''}</p></div>`;
 }
 

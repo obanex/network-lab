@@ -9,7 +9,7 @@ Everything runs in the browser: no backend, no build step, no dependencies.
 
 **Cases.** Twenty-five incidents, each a simulated machine with something wrong. You get a ticket and a
 terminal; the checklist is evaluated against the machine's live state after every command, so a fix
-only counts if it actually works. Cases come in **five levels of five**: every five you solve, in any
+only counts if it actually works. There are **40 cases, ten per track**, in **eight levels of five**: every five you solve, in any
 track, unlocks the next level.
 
 | Track | Cases |
@@ -70,7 +70,8 @@ Then open <http://localhost:8000>.
 | `term.js` | The simulated host, shell and terminal UI |
 | `cases.js` | First case batch, the case view and shared case helpers |
 | `itdesk.js` | Helpdesk console (cmdlets over a simulated directory) and the IT Support cases |
-| `cases2.js` | Second case batch and the five unlockable levels |
+| `cases2.js` | Second case batch |
+| `cases3.js` | Third case batch (ten per track) and the eight unlockable levels |
 | `guides.js`, `guides2.js` | Field-guide content |
 | `data.js`, `data2.js` | Device catalogues, per-track compare columns and reference tables |
 | `app.js` | Device viewer, lesson, quiz, crimping drill, comparison table |
@@ -78,7 +79,7 @@ Then open <http://localhost:8000>.
 | `workbench2.js` | Triage desk, Linux sandbox and firewall lab |
 | `drills.js` | Connector, chmod and phishing drills |
 
-To add a case, push an entry onto `OpsCases.CASES` and add its id to a level in `cases2.js`: a `setup(m)` that builds the machine, a list of
+To add a case, push an entry onto `OpsCases.CASES` and add its id to a level in `cases3.js`: a `setup(m)` that builds the machine, a list of
 `objectives` with `check(m)` functions, optional `questions`, `hints` and a `learned` debrief.
 
 ## Scope

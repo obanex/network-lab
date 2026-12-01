@@ -158,11 +158,11 @@ class Machine {
     if (d && this.net.gateways.includes(d.via)) return { dev: d.dev, via: d.via };
     return null;
   }
-  resolve(name) {
+  resolve(name, dnsOnly) {
     if (ipn(name) != null) return { ip: name };
     if (name === 'localhost') return { ip: '127.0.0.1' };
     if (name === this.hostname) return { ip: this.ip };
-    const hostsFile = (this.read('/etc/hosts') || '').split('\n').map(l => l.trim().split(/\s+/)).find(p => p.slice(1).includes(name));
+    const hostsFile = !dnsOnly && (this.read('/etc/hosts') || '').split('\n').map(l => l.trim().split(/\s+/)).find(p => p.slice(1).includes(name));
     if (hostsFile) return { ip: hostsFile[0] };
     const ns = this.resolvers();
     const ok = ns.find(s => this.net.dnsOk.includes(s) && this.routeTo(s));
@@ -189,7 +189,7 @@ class Machine {
     this.spawn({ pid: 1, cmd: '/sbin/init', cpu: 0, mem: 0.3 });
     this.spawn({ pid: 2281, user: 'admin', cmd: '-bash', stat: 'Ss', tty: 'pts/0', mem: 0.1 });
     this.sessions = [{ user: 'admin', tty: 'pts/0', from: '10.0.5.99', at: '03:02' }];
-    this.lastLog = ['admin    pts/0        10.0.5.99        Sat Nov 30 03:02   still logged in'];
+    this.lastLog = ['admin    pts/0        10.0.5.99        Mon Nov 30 03:02   still logged in'];
   }
   sudoRules(u) {
     const files = ['/etc/sudoers', ...this.children('/etc/sudoers.d')];
@@ -395,7 +395,7 @@ def('cut', (c, args, stdin) => {
 def('awk', (c, args, stdin) => {
   let sep = null, prog = null, files = [];
   for (let i = 0; i < args.length; i++) { const a = args[i]; if (a === '-F') sep = args[++i]; else if (a.startsWith('-F')) sep = a.slice(2); else if (prog === null) prog = a; else files.push(a); }
-  const m = /^\s*(?:\/(.*?)\/|(\$\d+|\$NF|\$\(NF-\d+\))\s*(==|!=|~)\s*"?([^"{]*?)"?)?\s*\{\s*print\s*(.*?)\s*;?\s*\}\s*$/.exec(prog || '');
+  const m = /^\s*(?:\/(.*?)\/|(\$\d+|\$NF|\$\(NF-\d+\))\s*(==|!=|~)\s*"?([^"{]*?)"?)?\s*(?:\{\s*print\s*(.*?)\s*;?\s*\})?\s*$/.exec(prog || '');
   if (!m) return R('', `awk: this lab supports programs like '{print $1}', '/regex/ {print $1, $3}' or '$9 == 404 {print $7}'`);
   const text = files.length ? files.map(p => readFile(c, p, 'awk').text || '').join('') : stdin;
   const parts = m[5] ? m[5].split(/\s*,\s*/) : ['$0'];
@@ -530,9 +530,13 @@ def('id', (c, a) => { const u = a[0] || c.user; const x = c.m.users[u]; if (!x) 
 def('groups', (c, a) => R((c.m.users[a[0] || c.user]?.groups || []).join(' ') + '\n'), 'list groups');
 def('hostname', c => R(c.m.hostname + '\n'), 'host name');
 def('uname', (c, a) => R(a.includes('-a') ? `Linux ${c.m.hostname} 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1 x86_64 GNU/Linux\n` : 'Linux\n'), 'kernel info');
-def('date', () => R('Sat Nov 30 03:' + String(14 + 0).padStart(2, '0') + ':07 UTC 2026\n'), 'current date');
+def('date', () => R('Mon Nov 30 03:' + String(14 + 0).padStart(2, '0') + ':07 UTC 2026\n'), 'current date');
 def('uptime', c => R(` 03:14:07 up 41 days,  6:02,  1 user,  load average: ${c.m.load.map(x => x.toFixed(2)).join(', ')}\n`), 'uptime and load');
 def('df', (c, args) => {
+  if (args.some(a => /^-[a-z]*i/.test(a))) {
+    const n = c.m.inodes || { total: 2621440, used: 184211 }, pct = Math.ceil(n.used / n.total * 100);
+    return R(`Filesystem       Inodes   IUsed   IFree IUse% Mounted on\n/dev/sda1      ${pad(n.total, 8, true)} ${pad(n.used, 7, true)} ${pad(n.total - n.used, 7, true)} ${pad(pct + '%', 5, true)} /\ntmpfs           1017806       1 1017805    1% /dev/shm\n`);
+  }
   const h = args.some(a => /h/.test(a) && a.startsWith('-')), d = c.m.disk, used = c.m.used(), pct = Math.ceil(used / d.total * 100);
   const f = n => h ? human(n, false) : Math.round(n / K);
   return R([`Filesystem      ${h ? ' Size  Used Avail' : '1K-blocks      Used Available'} Use% Mounted on`,
@@ -586,36 +590,37 @@ def(['pkill', 'killall'], (c, args) => {
   hits.filter(p => !denied.includes(p) && !p.kernel).forEach(p => c.m.killPid(p.pid));
   return R('', denied.length ? `pkill: killing pid ${denied[0].pid} failed: Operation not permitted` : '', hits.length ? 0 : 1);
 }, 'stop processes by name (-f matches full command)');
+const unit = n => /\.(timer|socket|path|target|mount)$/.test(n) ? n : n + '.service';
 def('systemctl', (c, args) => {
   const now = args.includes('--now'); const [verb, ...rest] = args.filter(a => !a.startsWith('--') || a === '--failed');
   const names = rest.map(n => n.replace(/\.service$/, '').replace(/^sshd$/, 'ssh'));
   if (!verb || verb === 'list-units' || verb === '--failed') {
     const failedOnly = args.includes('--failed') || verb === '--failed';
     const rows = Object.values(c.m.services).filter(s => !failedOnly || s.active === 'failed');
-    return R(join(['  UNIT                         LOAD   ACTIVE   SUB     DESCRIPTION', ...rows.map(s => `${s.active === 'failed' ? '●' : ' '} ${pad(s.name + '.service', 28)} loaded ${pad(s.active, 8)} ${pad(s.active === 'active' ? 'running' : s.active === 'failed' ? 'failed' : 'dead', 7)} ${s.desc}`), '', `${rows.length} loaded units listed.`]));
+    return R(join(['  UNIT                         LOAD   ACTIVE   SUB     DESCRIPTION', ...rows.map(s => `${s.active === 'failed' ? '●' : ' '} ${pad(unit(s.name), 28)} loaded ${pad(s.active, 8)} ${pad(s.active === 'active' ? 'running' : s.active === 'failed' ? 'failed' : 'dead', 7)} ${s.desc}`), '', `${rows.length} loaded units listed.`]));
   }
   if (verb === 'daemon-reload') return needRoot(c, 'systemctl') || R();
   if (!names.length) return R('', `Too few arguments.`);
   const out = [], err = [];
   for (const n of names) {
     const s = c.m.services[n];
-    if (!s) { err.push(`Unit ${n}.service could not be found.`); continue; }
+    if (!s) { err.push(`Unit ${unit(n)} could not be found.`); continue; }
     if (verb === 'status') {
-      const since = s.active === 'active' ? 'active (running) since Sat 2026-11-30 03:0' + (c.m.minute % 10) + ':11 UTC' : s.active === 'failed' ? 'failed (Result: exit-code) since Sat 2026-11-30 03:12:40 UTC' : 'inactive (dead)';
-      out.push(`${s.active === 'active' ? '●' : s.active === 'failed' ? '×' : '○'} ${n}.service - ${s.desc}`, `     Loaded: loaded (/lib/systemd/system/${n}.service; ${s.enabled ? 'enabled' : 'disabled'}; preset: enabled)`, `     Active: ${since}`);
+      const since = s.active === 'active' ? 'active (running) since Mon 2026-11-30 03:0' + (c.m.minute % 10) + ':11 UTC' : s.active === 'failed' ? 'failed (Result: exit-code) since Mon 2026-11-30 03:12:40 UTC' : 'inactive (dead)';
+      out.push(`${s.active === 'active' ? '●' : s.active === 'failed' ? '×' : '○'} ${unit(n)} - ${s.desc}`, `     Loaded: loaded (/lib/systemd/system/${unit(n)}; ${s.enabled ? 'enabled' : 'disabled'}; preset: enabled)`, `     Active: ${since}`);
       if (s.pid) out.push(`   Main PID: ${s.pid} (${s.procName || n})`);
       out.push('', ...s.logs.slice(-6), '');
       continue;
     }
     if (verb === 'is-active') { out.push(s.active); continue; }
     if (verb === 'is-enabled') { out.push(s.enabled ? 'enabled' : 'disabled'); continue; }
-    const deny = needRoot(c, `Failed to ${verb} ${n}.service: Access denied. As user ${c.user}`); if (deny) return R('', `Failed to ${verb} ${n}.service: Interactive authentication required. (try sudo)`, 1);
+    const deny = needRoot(c, `Failed to ${verb} ${unit(n)}: Access denied. As user ${c.user}`); if (deny) return R('', `Failed to ${verb} ${unit(n)}: Interactive authentication required. (try sudo)`, 1);
     if (verb === 'start') { const e = c.m.startService(n); if (e) err.push(e); }
     else if (verb === 'stop') c.m.stopService(n);
     else if (verb === 'restart') { c.m.stopService(n); const e = c.m.startService(n); if (e) err.push(e); }
-    else if (verb === 'reload') { if (s.active !== 'active') { err.push(`${n}.service is not active, cannot reload.`); continue; } const e = s.reload ? s.reload(c.m) : null; if (e) { err.push(`Job for ${n}.service failed.\nSee "systemctl status ${n}.service" and "journalctl -xeu ${n}.service" for details.`); [].concat(e).forEach(l => c.m.log(n, l)); } else c.m.log(n, `Reloaded ${s.desc}.`); }
-    else if (verb === 'enable') { s.enabled = true; if (now) { const e = c.m.startService(n); if (e) err.push(e); } out.push(`Created symlink /etc/systemd/system/multi-user.target.wants/${n}.service → /lib/systemd/system/${n}.service.`); }
-    else if (verb === 'disable') { s.enabled = false; if (now) c.m.stopService(n); out.push(`Removed "/etc/systemd/system/multi-user.target.wants/${n}.service".`); }
+    else if (verb === 'reload') { if (s.active !== 'active') { err.push(`${unit(n)} is not active, cannot reload.`); continue; } const e = s.reload ? s.reload(c.m) : null; if (e) { err.push(`Job for ${unit(n)} failed.\nSee "systemctl status ${unit(n)}" and "journalctl -xeu ${unit(n)}" for details.`); [].concat(e).forEach(l => c.m.log(n, l)); } else c.m.log(n, `Reloaded ${s.desc}.`); }
+    else if (verb === 'enable') { s.enabled = true; if (now) { const e = c.m.startService(n); if (e) err.push(e); } out.push(`Created symlink /etc/systemd/system/multi-user.target.wants/${unit(n)} → /lib/systemd/system/${unit(n)}.`); }
+    else if (verb === 'disable') { s.enabled = false; if (now) c.m.stopService(n); out.push(`Removed "/etc/systemd/system/multi-user.target.wants/${unit(n)}".`); }
     else err.push(`Unknown command verb ${verb}.`);
   }
   return R(join(out), err.join('\n'), err.length ? 1 : (verb === 'status' && names.some(n => c.m.services[n]?.active !== 'active') ? 3 : 0));
@@ -638,8 +643,21 @@ def(['ss', 'netstat'], (c, args) => {
 def('ip', (c, args) => {
   const [obj = 'a', verb, ...rest] = args.filter(a => !/^-/.test(a));
   const net = c.m.net;
-  if (/^(a|addr|address)$/.test(obj)) return R(`1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\n    inet 127.0.0.1/8 scope host lo\n` + net.ifaces.map((f, i) => `${i + 2}: ${f.name}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP\n    link/ether ${f.mac} brd ff:ff:ff:ff:ff:ff\n    inet ${f.ip}/${f.prefix} brd 10.0.5.255 scope global ${f.name}\n`).join(''));
-  if (/^(l|link)$/.test(obj)) return R(`1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\n` + net.ifaces.map((f, i) => `${i + 2}: ${f.name}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP\n    link/ether ${f.mac}\n`).join(''));
+  const only = (verb === 'show' || verb === 'list') ? (rest[0] === 'dev' ? rest[1] : rest[0]) : null;
+  const shown = net.ifaces.map((f, i) => [f, i]).filter(([f]) => !only || f.name === only);
+  if (only && !shown.length && only !== 'lo') return R('', `Device "${only}" does not exist.`, 1);
+  const lo = only && only !== 'lo' ? '' : '1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\n';
+  const head = (f, i) => `${i + 2}: ${f.name}: ${f.flags || '<BROADCAST,MULTICAST,UP,LOWER_UP>'} mtu ${f.mtu || 1500} state UP\n    link/${f.mac ? 'ether ' + f.mac + ' brd ff:ff:ff:ff:ff:ff' : 'none'}\n`;
+  if (/^(a|addr|address)$/.test(obj)) return R((lo && lo + '    inet 127.0.0.1/8 scope host lo\n') + shown.map(([f, i]) => head(f, i) + `    inet ${f.ip}/${f.prefix}${f.mac ? ' brd 10.0.5.255' : ''} scope global ${f.name}\n`).join(''));
+  if (/^(l|link)$/.test(obj) && verb === 'set') {
+    const deny = needRoot(c, 'RTNETLINK answers'); if (deny) return R('', 'RTNETLINK answers: Operation not permitted (try sudo)', 2);
+    const devName = rest[0] === 'dev' ? rest[1] : rest[0], f = net.ifaces.find(x => x.name === devName);
+    if (!f) return R('', `Cannot find device "${devName}"`, 1);
+    const mi = rest.indexOf('mtu'); if (mi < 0 || !/^\d+$/.test(rest[mi + 1] || '')) return R('', 'this lab supports: ip link set dev IFACE mtu N', 2);
+    const v = +rest[mi + 1]; if (v < 576 || v > 9000) return R('', 'Error: mtu less than device minimum or greater than maximum.', 2);
+    f.mtu = v; c.m.onMtu?.(f); return R();
+  }
+  if (/^(l|link)$/.test(obj)) return R(lo + shown.map(([f, i]) => head(f, i)).join(''));
   if (/^(r|route|ro)$/.test(obj)) {
     if (!verb || verb === 'show' || verb === 'list') return R(join(net.routes.map(r => r.dst === 'default' ? `default via ${r.via} dev ${r.dev} proto static` : `${r.dst} dev ${r.dev} proto kernel scope link src ${r.src || c.m.ip}`)));
     const deny = needRoot(c, 'RTNETLINK answers'); if (deny) return R('', 'RTNETLINK answers: Operation not permitted (try sudo)');
@@ -666,10 +684,15 @@ def('ping', (c, args) => {
   const t = route.local ? 0.04 : route.direct ? 0.4 : 11.8;
   return R(`PING ${host} (${r.ip}) 56(84) bytes of data.\n${[1, 2, 3, 4].map(i => `64 bytes from ${r.ip}: icmp_seq=${i} ttl=${route.local ? 64 : route.direct ? 64 : 57} time=${(t + (i % 3) * t * 0.08).toFixed(route.local ? 3 : 1)} ms`).join('\n')}\n\n--- ${host} ping statistics ---\n4 packets transmitted, 4 received, 0% packet loss\n`);
 }, 'test reachability');
+def('getent', (c, args) => {
+  if (args[0] !== 'hosts' || !args[1]) return R('', 'getent: this lab supports "getent hosts NAME"', 2);
+  const r = c.m.resolve(args[1]);
+  return r.ip ? R(`${r.ip.padEnd(15)} ${args[1]}\n`) : R('', '', 2);
+}, 'what the system resolves for a name, /etc/hosts included');
 def(['nslookup', 'dig', 'host'], function (c, args) {
   const name = args.filter(a => !a.startsWith('-') && !a.startsWith('+') && !a.startsWith('@'))[0];
   if (!name) return R('', 'usage: nslookup NAME');
-  const r = c.m.resolve(name);
+  const r = c.m.resolve(name, true);
   if (r.err) return R('', r.err, 1);
   if (r.nx) return R(`Server:\t\t${r.server}\nAddress:\t${r.server}#53\n\n** server can't find ${name}: NXDOMAIN\n`, '', 1);
   return R(`Server:\t\t${r.server || '127.0.0.53'}\nAddress:\t${r.server || '127.0.0.53'}#53\n\nNon-authoritative answer:\nName:\t${name}\nAddress: ${r.ip}\n`);
@@ -874,7 +897,7 @@ function runLine(m, line, extra = {}) {
       if (!words.length) continue;
       if (cmd.inp) { const r = readFile({ m, user }, cmd.inp, 'bash'); if (r.err) { err += r.err.replace(/^bash: /, 'bash: ') + '\n'; last = 1; break; } stdin = r.text; }
       const name = words[0];
-      if (name === 'exit' || name === 'logout') { if (m.root) { m.root = false; m.cwd = m.users.admin.home; stdin = ''; continue; } stdin = 'logout\n(this is a lab: the session stays open)\n'; continue; }
+      if ((name === 'exit' || name === 'logout') && !m.cmds?.[name]) { if (m.root) { m.root = false; m.cwd = m.users.admin.home; stdin = ''; continue; } stdin = 'logout\n(this is a lab: the session stays open)\n'; continue; }
       if (name === 'clear' || (m.ps && /^(cls|clear-host)$/i.test(name))) { extra.clear?.(); stdin = ''; continue; }
       if (name === 'objectives' || name === 'hint' || name === 'submit' || name === 'reset') { stdin = (extra.lab?.(name, words.slice(1)) || ''); continue; }
       const fn = m.cmds?.[name] || m.cmds?.[name.toLowerCase()] || CMDS[name];
@@ -914,7 +937,7 @@ class Terminal {
     root.addEventListener('click', e => { if (!getSelection().toString() && !e.target.closest('.t-editor')) this.inp.focus({ preventScroll: true }); });
     this.prompt();
   }
-  prompt() { if (this.m.ps) { this.ps1.textContent = `PS ${this.m.psCwd || 'C:\\Users\\' + this.m.user}>`; this.ps1.className = 't-ps1 ps'; return; } const m = this.m, u = m.who(), home = m.users[u]?.home; const cwd = home && (m.cwd === home || m.cwd.startsWith(home + '/')) ? '~' + m.cwd.slice(home.length) : m.cwd; this.ps1.textContent = `${u}@${m.hostname}:${cwd}${u === 'root' ? '#' : '$'}`; this.ps1.className = 't-ps1' + (u === 'root' ? ' root' : ''); }
+  prompt() { if (this.m.prompt) { this.ps1.textContent = this.m.prompt(); this.ps1.className = 't-ps1 ps'; return; } if (this.m.ps) { this.ps1.textContent = `PS ${this.m.psCwd || 'C:\\Users\\' + this.m.user}>`; this.ps1.className = 't-ps1 ps'; return; } const m = this.m, u = m.who(), home = m.users[u]?.home; const cwd = home && (m.cwd === home || m.cwd.startsWith(home + '/')) ? '~' + m.cwd.slice(home.length) : m.cwd; this.ps1.textContent = `${u}@${m.hostname}:${cwd}${u === 'root' ? '#' : '$'}`; this.ps1.className = 't-ps1' + (u === 'root' ? ' root' : ''); }
   print(text, cls = '') { if (!text) return; const d = document.createElement('pre'); d.className = 't-o ' + cls; d.textContent = text.replace(/\n$/, ''); this.out.appendChild(d); this.trim(); this.scroll.scrollTop = this.scroll.scrollHeight; }
   printHTML(html, cls = '') { const d = document.createElement('div'); d.className = 't-o ' + cls; d.innerHTML = html; this.out.appendChild(d); this.scroll.scrollTop = this.scroll.scrollHeight; }
   trim() { while (this.out.children.length > 400) this.out.firstChild.remove(); }

@@ -7,7 +7,9 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ── Progress codes ──────────────────────────────────────────────────────────
 // One bit per case, in this fixed order. Append new cases at the end; never reorder, or old codes change meaning.
-const ORDER = ['disk-full', 'it-lockout', 'phish', 'no-internet', 'nginx-down', 'it-printer', 'ssh-brute', 'slow-link', 'it-newstarter', 'permissions', 'it-share', 'leaky-web', 'dns-zone', 'backups', 'sqli-logs', 'it-mailbox', 'runaway', 'dup-ip', 'sudo-esc', 'tls-expired', 'it-bitlocker', 'port-closed', 'oom', 'break-in', 'ransomware'];
+const ORDER = ['disk-full', 'it-lockout', 'phish', 'no-internet', 'nginx-down', 'it-printer', 'ssh-brute', 'slow-link', 'it-newstarter', 'permissions', 'it-share', 'leaky-web', 'dns-zone', 'backups', 'sqli-logs', 'it-mailbox', 'runaway', 'dup-ip', 'sudo-esc', 'tls-expired', 'it-bitlocker', 'port-closed', 'oom', 'break-in', 'ransomware',
+  // added with the third batch of cases; new ids always go at the end so old codes stay valid
+  'it-offboard', 'ssh-keys', 'net-hosts', 'sec-redis', 'net-ntp', 'it-mfa', 'cron-path', 'net-vlan', 'sec-webshell', 'it-licence', 'net-failover', 'sec-rogue', 'inodes', 'net-mtu', 'it-compromised'];
 const ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, O or U to misread
 const check = body => ABC[[...body].reduce((t, ch, i) => (t + (ABC.indexOf(ch) + 1) * (i + 3)) % 32, 7)];
 function encode(ids) {
