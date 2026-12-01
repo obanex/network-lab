@@ -928,16 +928,27 @@ class Terminal {
   constructor(root, m, opts = {}) {
     this.root = root; this.m = m; this.opts = opts; this.hist = []; this.hi = 0;
     root.classList.add('term-ui');
-    root.innerHTML = `<div class="t-scroll" tabindex="-1"><div class="t-out" aria-live="polite"></div><form class="t-line" autocomplete="off"><label class="t-ps1"></label><input class="t-in" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Terminal input"></form></div>`;
+    root.innerHTML = `<div class="t-scroll" tabindex="-1"><div class="t-out" aria-live="polite"></div><form class="t-line" autocomplete="off"><label class="t-ps1"></label><input class="t-in" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Terminal input"></form></div><div class="t-keys" role="toolbar" aria-label="Terminal keys">${Terminal.KEYS.map(([k, label, aria]) => `<button type="button" data-k="${k}"${aria ? ` aria-label="${aria}"` : ''}>${label}</button>`).join('')}</div>`;
     this.out = root.querySelector('.t-out'); this.inp = root.querySelector('.t-in'); this.ps1 = root.querySelector('.t-ps1'); this.scroll = root.querySelector('.t-scroll');
     this.inp.id = 't-in-' + Math.random().toString(36).slice(2, 8); this.ps1.htmlFor = this.inp.id;
     m.ui = { edit: o => this.edit(o) };
     root.querySelector('form').addEventListener('submit', e => { e.preventDefault(); this.exec(this.inp.value); });
     this.inp.addEventListener('keydown', e => this.key(e));
+    // Phone keyboards have no Tab or arrow keys and bury | / ~ - : this row supplies them.
+    const keys = root.querySelector('.t-keys');
+    keys.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+    keys.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const k = b.dataset.k, fake = { key: k, ctrlKey: k === 'c', preventDefault() {} };
+      if (k === 'Tab' || k === 'ArrowUp' || k === 'ArrowDown' || k === 'c') this.key(fake);
+      else { const s = this.inp.selectionStart ?? this.inp.value.length, en = this.inp.selectionEnd ?? s; this.inp.setRangeText(k, s, en, 'end'); }
+      this.inp.focus({ preventScroll: true });
+    });
     root.addEventListener('click', e => { if (!getSelection().toString() && !e.target.closest('.t-editor')) this.inp.focus({ preventScroll: true }); });
     this.prompt();
   }
   prompt() { if (this.m.prompt) { this.ps1.textContent = this.m.prompt(); this.ps1.className = 't-ps1 ps'; return; } if (this.m.ps) { this.ps1.textContent = `PS ${this.m.psCwd || 'C:\\Users\\' + this.m.user}>`; this.ps1.className = 't-ps1 ps'; return; } const m = this.m, u = m.who(), home = m.users[u]?.home; const cwd = home && (m.cwd === home || m.cwd.startsWith(home + '/')) ? '~' + m.cwd.slice(home.length) : m.cwd; this.ps1.textContent = `${u}@${m.hostname}:${cwd}${u === 'root' ? '#' : '$'}`; this.ps1.className = 't-ps1' + (u === 'root' ? ' root' : ''); }
+  static KEYS = [['Tab', 'Tab', 'Complete (Tab)'], ['ArrowUp', '↑', 'Previous command'], ['ArrowDown', '↓', 'Next command'], ['|', '|'], ['/', '/'], ['-', '-'], ['~', '~'], ['*', '*'], ['>', '>'], ['$', '$'], ['c', '^C', 'Cancel line (Ctrl+C)']];
   print(text, cls = '') { if (!text) return; const d = document.createElement('pre'); d.className = 't-o ' + cls; d.textContent = text.replace(/\n$/, ''); this.out.appendChild(d); this.trim(); this.scroll.scrollTop = this.scroll.scrollHeight; }
   printHTML(html, cls = '') { const d = document.createElement('div'); d.className = 't-o ' + cls; d.innerHTML = html; this.out.appendChild(d); this.scroll.scrollTop = this.scroll.scrollHeight; }
   trim() { while (this.out.children.length > 400) this.out.firstChild.remove(); }
@@ -961,7 +972,13 @@ class Terminal {
   complete() {
     const v = this.inp.value, parts = v.split(/\s+/), word = parts[parts.length - 1];
     let cands;
-    if (parts.length === 1 || (parts.length === 2 && parts[0] === 'sudo')) cands = [...Object.keys(CMDS), ...Object.keys(this.m.cmds || {}), 'objectives', 'hint', 'submit', 'clear', 'sudo'].filter(c => c.startsWith(word) && c !== ':').map(c => c + ' ');
+    if (parts.length === 1 || (parts.length === 2 && parts[0] === 'sudo')) {
+      // Cmdlets are stored in lower case; complete them case-insensitively and in their proper case.
+      const pool = new Map();
+      for (const n of [...Object.keys(CMDS), ...Object.keys(this.m.cmds || {}), ...(this.m.cmdHelp || []).map(x => x[0]), 'objectives', 'hint', 'submit', 'clear', 'sudo']) { const k = n.toLowerCase(); if (n !== ':' && (!pool.has(k) || /[A-Z]/.test(n))) pool.set(k, n); }
+      const ci = this.m.ps || /[A-Z]/.test(word);
+      cands = [...pool.values()].filter(c => ci ? c.toLowerCase().startsWith(word.toLowerCase()) : c.startsWith(word)).map(c => c + ' ');
+    }
     else {
       const dirPart = word.includes('/') ? word.replace(/[^/]*$/, '') : '', stem = word.slice(dirPart.length);
       const dir = this.m.abs(dirPart || '.');
@@ -969,7 +986,7 @@ class Terminal {
     }
     if (!cands.length) return;
     if (cands.length === 1) { parts[parts.length - 1] = cands[0]; this.inp.value = parts.join(' '); return; }
-    let pre = cands[0]; for (const c of cands) while (!c.startsWith(pre)) pre = pre.slice(0, -1);
+    let pre = cands[0]; for (const c of cands) while (!c.toLowerCase().startsWith(pre.toLowerCase())) pre = pre.slice(0, -1);
     if (pre.length > word.length) { parts[parts.length - 1] = pre; this.inp.value = parts.join(' '); }
     else this.print(cands.map(c => c.trim()).join('  '), 't-dim');
   }

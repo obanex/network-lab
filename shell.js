@@ -21,10 +21,11 @@ const flap = (text, cls = '') => `<span class="flap ${cls}" aria-hidden="true">$
 const solved = () => new Set(OpsCases.solved());
 const lock = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
 
+const starsOf = id => { const s = OpsScores.get()[id]; return s ? `<span class="stars s${s.stars}" role="img" aria-label="Best: ${s.stars} of 3 stars">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span>` : ''; };
 // ── Board rows and levels ───────────────────────────────────────────────────
 function row(c, done, open) {
   if (!open) return `<div class="row locked" data-track="${c.track}" aria-disabled="true"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${INFO[c.track].name} · ${c.level}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${lock}</span></div>`;
-  return `<a class="row" data-track="${c.track}" href="#case-${c.id}"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${esc(c.summary)}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${done.has(c.id) ? flap('SOLVED', 'ok') : flap('OPEN', 'acc')}</span></a>`;
+  return `<a class="row" data-track="${c.track}" href="#case-${c.id}"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${esc(c.summary)}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${done.has(c.id) ? flap('SOLVED', 'ok') + starsOf(c.id) : flap('OPEN', 'acc')}</span></a>`;
 }
 // Groups cases by level. Locked levels collapse to one line unless `expandLocked` is set.
 function levelBoard(filter, expandLocked) {
@@ -72,7 +73,7 @@ const footer = () => {
   const done = solved(), per = FOOT_TRACKS.map(([t, slug, name]) => { const all = CASES.filter(c => c.track === t); return { t, slug, name, n: all.filter(c => done.has(c.id)).length, of: all.length }; });
   $('#foot-tracks').innerHTML = per.map(p => `<li><a href="#${p.slug}" data-track="${p.t}"><i class="dot" aria-hidden="true"></i><span class="t">${p.name}</span><span class="n">${p.n}/${p.of}</span></a></li>`).join('');
   const open = OpsCases.unlockedLevels();
-  $('#foot-progress').innerHTML = `<p class="big">${done.size}<small>of ${CASES.length} cases solved</small></p><p class="lv">Level ${open} of ${LEVELS.length} · ${esc(LEVELS[open - 1].name)}</p>
+  $('#foot-progress').innerHTML = `<p class="big">${done.size}<small>of ${CASES.length} cases solved</small></p><p class="lv">Level ${open} of ${LEVELS.length} · ${esc(LEVELS[open - 1].name)}</p><p class="lv"><span class="stars">★</span> ${OpsScores.totalStars()} of ${CASES.length * 3} stars · ${OpsAch.get().size} of ${window.OpsAchievements?.list.length || 18} achievements</p>
     <div class="foot-bars">${per.map(p => `<div data-track="${p.t}"><span>${p.name.replace(' Support', '')}</span><span class="track"><i style="width:${p.of ? p.n / p.of * 100 : 0}%"></i></span><b>${p.n}/${p.of}</b></div>`).join('')}</div>`;
 };
 $('#foot-sync')?.addEventListener('click', () => $('#sync-btn')?.click());
@@ -167,7 +168,7 @@ function route() {
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
   const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : '');
   if (view === 'home') { renderHome(); document.title = 'Ops Lab · Franex Labs'; }
-  if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; }
+  if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
   if (view === 'case' && key !== last) {
     const c = CASES.find(x => x.id === caseId);
     if (locked) renderLocked(caseId); else OpsCases.open(caseId, $('#case-root'));
@@ -189,20 +190,28 @@ window.addEventListener('ops-progress', e => {
   else if (!$('#v-track').hidden && lastTrack && (lastTrack.tab === 'cases' || lastTrack.tab === 'guide')) renderTrack(lastTrack.t, lastTrack.tab, lastTrack.topic);
   else if (!$('#v-case').hidden && $('.locked-case')) { last = null; route(); }
 });
+window.addEventListener('ops-ach', footer);
+window.addEventListener('ops-scores', () => { footer(); if (!$('#v-home').hidden) renderHome(); });
 window.addEventListener('ops-solved', () => {
   footer();
   const now = OpsCases.unlockedLevels();
   if (now > openBefore) toast(`Level ${now} unlocked · ${LEVELS[now - 1].name}`, `Five new cases are open on the board.`);
   openBefore = now;
 });
-function toast(title, body) {
-  const el = $('#toast');
-  el.innerHTML = `${flap('UNLOCKED', 'ok')}<div><b>${esc(title)}</b><span>${esc(body)}</span></div><a class="btn sm" href="#home">See the board</a><button type="button" class="t-x" aria-label="Dismiss">×</button>`;
+// Toasts queue up, so a level unlock and an achievement earned by the same solve both get seen.
+const toastQ = [];
+function toast(title, body, o = {}) { toastQ.push({ title, body, ...o }); if ($('#toast').hidden) nextToast(); }
+function nextToast() {
+  const el = $('#toast'), t = toastQ.shift(); clearTimeout(nextToast.t);
+  if (!t) { el.hidden = true; return; }
+  const link = t.link || ['#home', 'See the board'];
+  el.innerHTML = `${flap(t.tag || 'UNLOCKED', 'ok')}<div><b>${esc(t.title)}</b><span>${esc(t.body)}</span></div><a class="btn sm" href="${link[0]}">${esc(link[1])}</a><button type="button" class="t-x" aria-label="Dismiss">×</button>`;
   el.hidden = false;
-  el.querySelector('.t-x').addEventListener('click', () => { el.hidden = true; });
-  el.querySelector('a').addEventListener('click', () => { el.hidden = true; });
-  clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 12000);
+  el.querySelector('.t-x').addEventListener('click', nextToast);
+  el.querySelector('a').addEventListener('click', e => { toastQ.length = 0; el.hidden = true; t.onLink?.(e); });
+  nextToast.t = setTimeout(nextToast, t.ms || 12000);
 }
+window.OpsShell = { toast, esc, flap };
 
 // ── Theme picker (per viewer) ───────────────────────────────────────────────
 const PALETTES = [

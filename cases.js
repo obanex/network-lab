@@ -732,7 +732,19 @@ function openCase(id, root, opts = {}) {
   const cs = typeof id === 'object' ? id : CASES.find(c => c.id === id); if (!cs) return false;
   id = cs.id;
   const st = { answered: new Set(), hints: 0, solved: !opts.practice && store.get().includes(id), lost: false };
-  let m, term;
+  let m, term, uiEdit;
+  // A case in progress is saved as the commands you typed and the files you saved; cases are
+  // deterministic, so replaying them rebuilds the same machine when you come back.
+  const RUN = 'ops-run:' + id;
+  const runLoad = () => { try { const v = JSON.parse(localStorage.getItem(RUN)); return v && v.v === 1 && Array.isArray(v.ev) ? v : null; } catch (e) { return null; } };
+  const runSave = () => { try { localStorage.setItem(RUN, JSON.stringify(run)); } catch (e) { /* storage full or blocked */ } };
+  const runClear = () => { try { localStorage.removeItem(RUN); } catch (e) { /* ignore */ } };
+  let run = { v: 1, ev: [], secs: 0, hints0: 0 }, replaying = false, lastAt = Date.now();
+  // Active time: gaps longer than two minutes count as two minutes, so a lunch break doesn't count.
+  const tickTime = () => { const now = Date.now(); run.secs += Math.min((now - lastAt) / 1000, 120); lastAt = now; };
+  const note = ev => { if (replaying || st.justSolved) return; tickTime(); run.ev.push(ev); if (run.ev.length <= 800) runSave(); };
+  const stars = n => `<span class="stars s${n}" role="img" aria-label="${n} of 3 stars">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span>`;
+  const mins = s => s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
   const allObj = () => [...(cs.questions || []).map((q, i) => ({ q: true, i, text: q.text, done: st.answered.has(i) })), ...cs.objectives.map(o => ({ text: o.text, done: !!o.check(m) }))];
 
   root.innerHTML = `
@@ -747,7 +759,7 @@ function openCase(id, root, opts = {}) {
         <ol class="tk-obj" id="tk-obj"></ol>
         <p class="tk-how">${cs.questions?.length ? 'Answer questions in the terminal with <code>submit your-answer</code>. Everything else is checked live as you work.' : 'Every item is checked against the live machine as you work.'}</p>
         <div class="tk-hints"><h2 class="tk-h">Hints</h2><ol id="tk-hint-list"></ol><button type="button" class="btn ghost sm" id="tk-hint">Show a hint</button></div>
-        <section class="tk-learned" id="tk-learned" hidden><h2 class="tk-h">Debrief</h2>${cs.learned.map(l => `<p>${l}</p>`).join('')}</section>
+        <section class="tk-learned" id="tk-learned" hidden><h2 class="tk-h">Debrief</h2><div class="tk-score" id="tk-score"></div>${cs.learned.map(l => `<p>${l}</p>`).join('')}</section>
         <div class="tk-actions"><button type="button" class="btn ghost sm" id="tk-reset">Reset the machine</button></div>
       </aside>
       <section class="console" aria-label="Terminal">
@@ -771,9 +783,17 @@ function openCase(id, root, opts = {}) {
     if (done === list.length && !st.justSolved) {
       st.justSolved = true;
       root.querySelector('#tk-learned').hidden = false;
+      tickTime(); runClear();
+      let scoreLine = '';
+      if (!opts.practice && !replaying) {
+        const r = OpsScores.record(id, { hints: st.hints, secs: run.secs, cmds: run.ev.filter(e => e[0] === 'c').length });
+        const what = `${r.run.hints ? `${r.run.hints} hint${r.run.hints === 1 ? '' : 's'}` : 'no hints'} · ${mins(r.run.secs)} · ${r.run.cmds} commands`;
+        scoreLine = ` ${stars(r.run.stars)} ${what}${r.improved ? ' · <b>new best</b>' : ''}`;
+        paintScore(r.run.secs <= cs.minutes * 60 ? 'Faster than the estimate.' : '');
+      }
       if (!st.solved && !opts.practice) { st.solved = true; store.add(id); }
-      term?.printHTML(opts.practice ? '<b>✔ Every task is done.</b> Reset the machine to practise again.' : `<b>✔ All checks pass.</b> Ticket ${cs.no} can be closed. Read the debrief in the ticket.`, 't-ok');
-      if (!opts.practice) window.dispatchEvent(new CustomEvent('ops-solved', { detail: id }));
+      term?.printHTML((opts.practice ? '<b>✔ Every task is done.</b> Reset the machine to practise again.' : `<b>✔ All checks pass.</b> Ticket ${cs.no} can be closed. Read the debrief in the ticket.`) + (scoreLine ? `<br>${scoreLine}` : ''), 't-ok');
+      if (!opts.practice && !replaying) window.dispatchEvent(new CustomEvent('ops-solved', { detail: { id, secs: run.secs, hints: st.hints, minutes: cs.minutes, sev: cs.sev } }));
     }
   };
   const lab = (name, args) => {
@@ -795,7 +815,16 @@ function openCase(id, root, opts = {}) {
       return qs.length ? `“${args.join(' ')}” does not answer any open question. Open questions:\n${qs.filter((q, i) => !st.answered.has(i)).map(q => '  · ' + q.text).join('\n')}\n` : 'This case has no questions to submit; the checklist is checked automatically.\n';
     }
   };
-  const boot = () => {
+  const paintScore = extra => {
+    const b = OpsScores.get()[id], el = root.querySelector('#tk-score'); if (!el) return;
+    el.innerHTML = b ? `<p>${stars(b.stars)} <b>Your best:</b> ${b.hints ? `${b.hints} hint${b.hints === 1 ? '' : 's'}` : 'no hints'}, ${mins(b.secs)}, ${b.cmds} commands.${b.stars < 3 ? ' Solve it with no hints for three stars.' : ''}${extra ? ' ' + extra : ''}</p>` : '';
+  };
+  const boot = resume => {
+    const saved = resume === true ? runLoad() : null;
+    if (!saved) runClear();
+    // Hints already seen still count after a reset or a resume.
+    if (resume === true) st.hints = saved?.hints0 || 0;
+    run = { v: 1, ev: [], secs: saved?.secs || 0, hints0: st.hints }; lastAt = Date.now();
     m = new Machine({ hostname: cs.host });
     cs.setup(m);
     if (!m.node('/etc/passwd')) m.write('/etc/passwd', m.passwd());
@@ -806,7 +835,8 @@ function openCase(id, root, opts = {}) {
     const body = root.querySelector('#con-body');
     term = new OpsTerm.Terminal(body, m, {
       lab,
-      after: () => {
+      after: line => {
+        if (line !== '(editor)') note(['c', line]);
         renderObj();
         if (m.flags.lockedOut && !st.lost) { st.lost = true; root.querySelector('#con-lost').hidden = false; body.querySelector('.t-in').disabled = true; }
       },
@@ -814,13 +844,35 @@ function openCase(id, root, opts = {}) {
     term.print(m.banner ? m.banner : m.ps ? `PowerShell 7.4 · helpdesk console on ${m.hostname} · domain corp.example\nSigned in as corp\\it.admin (Helpdesk tier 1)` : `Linux ${cs.host} 6.1.0-27-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.1.115-1 x86_64\nLast login: Mon Nov 30 03:02:11 2026 from 10.0.5.99`, 't-dim');
     term.printHTML(`Ticket <b>${cs.no}</b> is assigned to you. Type <code>objectives</code> for the checklist, <code>help</code> for commands, <code>hint</code> if you are stuck.`, 't-note');
     st.justSolved = allObj().every(o => o.done);
+    // Saving a file in the editor is recorded too, so it can be replayed.
+    uiEdit = m.ui.edit;
+    const recordEdit = o => uiEdit({ ...o, save: t => { const msg = o.save(t); note(['s', t]); return msg; } });
+    m.ui.edit = recordEdit;
+    if (saved?.ev.length) {
+      replaying = true; let pending = null;
+      m.ui.edit = o => { pending = o; };
+      for (const [k, x] of saved.ev) {
+        if (k === 'c') { pending = null; term.exec(x); }
+        else if (k === 's' && pending) { term.print(pending.save(x), 't-dim'); pending = null; renderObj(); }
+        else if (k === 'h') lab('hint');
+        run.ev.push([k, x]);
+        if (st.lost) break;
+      }
+      m.ui.edit = recordEdit; replaying = false;
+      const n = saved.ev.filter(e => e[0] === 'c').length;
+      term.printHTML(`<b>Resumed where you left off</b>: ${n} command${n === 1 ? '' : 's'} replayed. <button type="button" class="t-link" data-restart>Start over</button>`, 't-note');
+      body.querySelector('[data-restart]')?.addEventListener('click', () => boot());
+      if (pending) recordEdit(pending);
+      st.justSolved = allObj().every(o => o.done);
+    }
     renderObj();
+    if (st.solved) paintScore('');
     setTimeout(() => body.querySelector('.t-in')?.focus({ preventScroll: true }), 50);
   };
-  root.querySelector('#tk-hint').addEventListener('click', () => { const t = lab('hint'); term.print(t, 't-note'); });
-  root.querySelector('#tk-reset').addEventListener('click', boot);
-  root.querySelector('#tk-retry').addEventListener('click', boot);
-  boot();
+  root.querySelector('#tk-hint').addEventListener('click', () => { const t = lab('hint'); term.print(t, 't-note'); note(['h']); });
+  root.querySelector('#tk-reset').addEventListener('click', () => boot());
+  root.querySelector('#tk-retry').addEventListener('click', () => boot());
+  boot(true);
   return cs;
 }
 

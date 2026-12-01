@@ -401,6 +401,7 @@ function setDevice(id, fromUser) {
   if ((d.track || 'net') !== S.track) { S.track = d.track || 'net'; renderRack(); }
   if (S.quiz) endQuiz(true);
   S.dev = d; S.view = 'front'; S.sel = null;
+  if (fromUser && OpsSeen.devices.add(d.id)) window.dispatchEvent(new CustomEvent('ops-seen'));
   $$('#rack-units .ru').forEach(b => { const on = b.dataset.id === d.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#dev-eyebrow').textContent = d.eyebrow;
   $('#dev-name').textContent = d.name;

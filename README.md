@@ -36,6 +36,16 @@ commands to know, common mistakes and links to the cases that practise them.
 Hardware is drawn front and rear with numbered, clickable parts and per-port tooltips, each with a
 lesson, and every track has a find-the-part quiz.
 
+**Pick up where you left off.** A case in progress is saved as you work: leave, reload or close the
+tab, and the machine is rebuilt exactly as you left it (commands, edited files, hints). Reset starts over.
+
+**Stars and achievements.** Each solve is scored by hints used: none earns three stars, one or two earns
+two. Your best result per case is kept, with time and commands. Eighteen achievements reward milestones
+such as a no-hint P1, finishing a track, or beating a case's time estimate.
+
+**Works on phones.** On touch screens the terminal gets a key row with Tab, arrows and the symbols phone
+keyboards hide (`| / - ~ * > $`), plus Ctrl+C.
+
 **Progress across devices.** In the Claude artifact, progress is saved to your Claude account
 automatically. Anywhere, the Progress button gives a short code (like `OPS-A000-07Y`) and a sync link;
 enter the code or open the link on another device and the solved cases merge.
@@ -68,7 +78,8 @@ Then open <http://localhost:8000>.
 | --- | --- |
 | `index.html` | Layout and styles (four light palettes) |
 | `shell.js` | Routing, home board, track pages, field-guide reader |
-| `progress.js`, `sync.js` | Solved-case store, progress codes, sync links and Claude account sync |
+| `progress.js`, `sync.js` | Solved cases, best scores and achievements; progress codes, sync links and Claude account sync |
+| `achieve.js` | Achievement rules, unlock toasts and the achievements grid |
 | `term.js` | The simulated host, shell and terminal UI |
 | `cases.js` | First case batch, the case view and shared case helpers |
 | `itdesk.js` | Helpdesk console (cmdlets over a simulated directory) and the IT Support cases |
