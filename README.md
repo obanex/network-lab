@@ -1,20 +1,40 @@
-# Network Lab
+# Ops Lab
 
-An interactive, browser-only lab for learning networking hardware and the basics of IPv4.
+Learn networking, Linux administration and security by fixing real incidents on simulated servers.
+Everything runs in the browser: no backend, no build step, no dependencies.
 
-- **Rack and panel viewer** – eight common devices (home Wi-Fi router, fiber ONT, unmanaged switch,
-  24-port PoE+ managed switch, ceiling access point, branch router, firewall, Cat6 patch panel) drawn
-  front and rear with numbered, clickable parts and per-port tooltips.
-- **Workbench** – drag devices onto a mat, cable port to port, set addresses and ping. ARP, MAC
-  learning, routing, default gateways, DHCP and NAT are animated hop by hop and logged to a console.
-  Four guided missions plus a free build.
-- **Lesson** – specs, parts, strengths and pitfalls, ports, a first-commands snippet and facts per device.
-- **Practice** – a "find the part" quiz and a T568B cable-crimping drill.
-- **Compare** – all eight devices side by side.
+**Live:** <https://obanex.github.io/network-lab/>
+
+## What's inside
+
+**Cases.** Eleven incidents, each a simulated Debian host with something wrong. You get a ticket and a
+terminal; the checklist is evaluated against the machine's live state after every command, so a fix
+only counts if it actually works.
+
+| Track | Cases |
+| --- | --- |
+| Sysadmin | Disk full (with a deleted-but-open log), nginx won't start (plus a stray Apache on port 80), deploy permission errors without `chmod 777`, a cron job piling up runaway processes |
+| Security | SSH brute force (with real ufw rule ordering and a lockout trap), a cryptominer break-in with cron and SSH-key persistence, secrets served from the web root, SQL injection reconstructed from access logs, phishing header analysis and Postfix blocking |
+| Network | Missing default route and dead DNS (runtime and netplan fixes), an API bound to localhost behind a firewall |
+
+**Field guides.** Seventeen short, practical topics across the three tracks, each with key ideas,
+commands to know, common mistakes and links to the cases that practise them.
+
+**Network hardware.** Eight devices drawn front and rear with numbered, clickable parts and per-port
+tooltips, plus a lesson for each, a find-the-part quiz, a T568B crimping drill and a comparison table.
+
+**Workbench.** Cable devices together, set addresses and ping. ARP, MAC learning, routing, DHCP and
+NAT are animated hop by hop, with four guided missions and a free build.
+
+## The simulated shell
+
+`term.js` implements a small Linux host: a virtual filesystem with owners and modes, users and groups,
+`sudo`, processes, systemd-style services and journals, cron, ufw (first match wins, like the real one),
+routing, DNS and an nginx config checker. The shell supports pipes, redirects, `&&`, `;`, globbing, tab
+completion and history, and around 70 commands including `grep`, `awk`, `sort | uniq -c`, `df`, `du`,
+`lsof +L1`, `systemctl`, `journalctl`, `ss`, `ip`, `curl`, `ufw`, `crontab` and an in-page `nano`.
 
 ## Run it
-
-No build step and no dependencies. Serve the folder with any static server:
 
 ```bash
 python3 -m http.server 8000
@@ -26,16 +46,19 @@ Then open <http://localhost:8000>.
 
 | File | What it holds |
 | --- | --- |
-| `index.html` | Page layout, styles (light and dark themes) |
-| `data.js` | The device catalogue: drawings, parts, lessons, comparison rows |
-| `app.js` | Rack selector, panel renderer and viewer, lesson, quiz, crimping drill, compare table |
-| `bench.js` | Workbench: topology editor and the IPv4/Ethernet simulation |
+| `index.html` | Layout and styles (dark and light themes) |
+| `shell.js` | Routing, home board, track pages, field-guide reader |
+| `term.js` | The simulated host, shell and terminal UI |
+| `cases.js` | Case definitions (setup, objectives, hints, debrief) and the case view |
+| `guides.js` | Field-guide content |
+| `data.js` | Network device catalogue |
+| `app.js` | Device viewer, lesson, quiz, crimping drill, comparison table |
+| `bench.js` | Workbench topology editor and IPv4/Ethernet simulation |
 
-To add a device, add an entry to `DEVICES` in `data.js`. Drawings are built from the primitives in
-`PRIM` in `app.js` (ports, LEDs, vents, fans and so on), so no image files are needed.
+To add a case, add an entry to `CASES` in `cases.js`: a `setup(m)` that builds the machine, a list of
+`objectives` with `check(m)` functions, optional `questions`, `hints` and a `learned` debrief.
 
 ## Scope
 
-The workbench models IPv4 over Ethernet with ARP, MAC learning, static routes, DHCP and NAT. It does
-not model IPv6, VLANs or dynamic routing protocols. Device drawings are generic composites, not
-any specific product. `203.0.113.0/24` is a range reserved for documentation (RFC 5737).
+Hosts, logs, IPs and keys are fictional. Addresses come from ranges reserved for documentation
+(RFC 5737) and private ranges; example domains use `.example`. Progress is stored only in your browser.

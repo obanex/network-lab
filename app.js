@@ -278,15 +278,16 @@ const catOf = (d, n) => d.parts.find(p => p.n === n);
 
 const stage = $('#stage'), svg = $('#stage svg'), badges = $('#badges'), tip = $('#tip');
 
-// ── Rack selector ────────────────────────────────────────────────────────────
+// ── Device strip: each card carries a small drawing of the device's front ────
 function renderRack() {
-  $('#rack-units').innerHTML = DEVICES.map((d, i) => `
-    <button class="ru" type="button" data-id="${d.id}" aria-pressed="false">
-      <span class="ru-u">U${DEVICES.length - i}</span>
-      <span class="ru-led" aria-hidden="true"></span>
-      <span class="ru-name">${esc(d.short)}</span>
-      <span class="ru-lvl">${esc(d.level)}</span>
-    </button>`).join('');
+  $('#rack-units').innerHTML = DEVICES.map(d => {
+    const v = drawView(d.views.front), b = v.bounds, p = 4;
+    const art = v.svg.replace(/<g class="hits">[\s\S]*<\/g>$/, '');
+    return `<button class="ru" type="button" data-id="${d.id}" aria-pressed="false" role="listitem">
+      <svg viewBox="${f(b.x - p)} ${f(b.y - p)} ${f(b.w + p * 2)} ${f(b.h + p * 2)}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${art}</svg>
+      <span class="ru-name">${esc(d.short)}</span><span class="ru-lvl">${esc(d.level)}</span>
+    </button>`;
+  }).join('');
   $$('#rack-units .ru').forEach(b => b.addEventListener('click', () => setDevice(b.dataset.id, true)));
 }
 
@@ -302,9 +303,8 @@ function setDevice(id, fromUser) {
   $('#dev-level').dataset.level = d.level.toLowerCase();
   $('#quiz-dev').textContent = d.short;
   $('#quiz-count').textContent = `${Math.min(6, d.parts.length)} questions`;
-  document.title = `${d.name} · Network Lab`;
   renderViewToggle(); renderViewer(); renderPartCard(); renderLesson(); renderCompare();
-  if (fromUser) { store.set('nl-dev', d.id); try { history.replaceState(null, '', '#' + d.id); } catch (e) { /* sandboxed */ } }
+  if (fromUser) store.set('nl-dev', d.id);
 }
 
 // ── Viewer ───────────────────────────────────────────────────────────────────
@@ -488,7 +488,7 @@ $('#labels-toggle').addEventListener('click', e => {
   S.labels = !S.labels; e.currentTarget.setAttribute('aria-pressed', S.labels); placeBadges();
 });
 $('#quiz-start').addEventListener('click', startQuiz);
-$('#quiz-start-2').addEventListener('click', () => { $('#hero').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); startQuiz(); });
+$('#quiz-start-2').addEventListener('click', () => { location.hash = 'network-hardware'; setTimeout(startQuiz, 60); });
 let rz;
 window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const keep = S.vb && S.fit ? S.fit.w / S.vb.w : 1; renderViewer(); if (keep > 1.02 && S.sel) flyToPart(S.sel); }, 120); });
 
@@ -569,35 +569,24 @@ function endQuiz(silent) {
 function renderLesson() {
   const d = S.dev;
   const cats = [...new Set(d.parts.map(p => p.cat))];
-  $('#lesson-body').innerHTML = `
-    <div class="l-intro">
-      <div class="l-lede"><p class="eyebrow">Lesson · ${esc(d.short)}</p><h2 class="l-title">${esc(d.name)}: what you need to know</h2><p class="lede">${esc(d.intro)}</p></div>
-      <dl class="stats">${d.stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-    </div>
-
-    <div class="l-grid">
-      <section class="l-block" aria-labelledby="h-specs"><h3 id="h-specs">Specs</h3><p class="sub">The data sheet in plain words.</p>
-        <dl class="specs">${d.specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>
-
-      <section class="l-block" aria-labelledby="h-parts"><h3 id="h-parts">On the panel</h3><p class="sub">${d.parts.length} parts, numbered like the badges above. Click one and the viewer zooms to it.</p>
-        <ol id="parts-list" class="parts">${d.parts.map(p => `<li data-part="${p.n}"><button type="button"><span class="pn c-${p.cat}">${p.n}</span><span class="pt"><b>${esc(p.name)}</b><span>${esc(p.desc)}</span></span></button></li>`).join('')}</ol></section>
-    </div>
-
-    <section class="l-block" aria-labelledby="h-sp"><h3 id="h-sp">Strengths and pitfalls</h3><p class="sub">Why people pick this box, and where beginners usually slip.</p>
-      <div class="sp"><div><p class="sp-k good">Strengths</p><ul>${d.strengths.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
-      <div><p class="sp-k bad">Watch out</p><ul>${d.pitfalls.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div></div></section>
-
-    <section class="l-block" aria-labelledby="h-ports"><h3 id="h-ports">Ports and connectors</h3><p class="sub">What plugs in where. Hover any port on the panel for its exact name.</p>
-      <div class="portcards">${d.ports.map(p => `<article class="portcard"><span class="chip c-${p.cat}">${esc(CATS[p.cat].label)}</span><h4>${esc(p.title)}</h4><p>${esc(p.text)}</p></article>`).join('')}</div>
-      <ul class="legend">${cats.map(c => `<li><i class="c-${c}"></i>${esc(CATS[c].label)} <span>${esc(CATS[c].hint)}</span></li>`).join('')}</ul></section>
-
-    <section class="l-block" aria-labelledby="h-code"><h3 id="h-code">First commands</h3><p class="sub">${esc(d.code.title)}.</p>
-      <div class="code"><div class="code-head"><span>${esc(d.code.lang)}</span><button type="button" class="btn ghost sm" id="copy-code">Copy</button></div><pre id="code-text"><code>${hl(d.code.text)}</code></pre></div></section>
-
-    <div class="l-grid two">
-      <section class="l-block" aria-labelledby="h-uses"><h3 id="h-uses">Where it fits</h3><ul class="uses">${d.uses.map(u => `<li>${esc(u)}</li>`).join('')}</ul></section>
-      <section class="l-block" aria-labelledby="h-facts"><h3 id="h-facts">Facts</h3><ul class="facts">${d.facts.map(u => `<li>${esc(u)}</li>`).join('')}</ul></section>
-    </div>`;
+  const panes = [
+    ['overview', 'Overview', `<h3>${esc(d.name)}</h3><p class="lede">${esc(d.intro)}</p><dl class="stats">${d.stats.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`],
+    ['parts', 'On the panel', `<h3>On the panel</h3><p class="l-sub">${d.parts.length} parts, numbered like the badges above. Click one and the viewer zooms to it.</p><ol id="parts-list" class="parts">${d.parts.map(p => `<li data-part="${p.n}" class="c-${p.cat}"><button type="button"><span class="pn c-${p.cat}">${p.n}</span><span class="pt"><b>${esc(p.name)}</b><span>${esc(p.desc)}</span></span></button></li>`).join('')}</ol>`],
+    ['specs', 'Specs', `<h3>Specs</h3><p class="l-sub">The data sheet in plain words.</p><dl class="specs">${d.specs.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`],
+    ['ports', 'Ports', `<h3>Ports and connectors</h3><p class="l-sub">What plugs in where. Hover any port on the panel for its exact name.</p><div class="portcards">${d.ports.map(p => `<article class="portcard c-${p.cat}"><span class="chip c-${p.cat}">${esc(CATS[p.cat].label)}</span><h4>${esc(p.title)}</h4><p>${esc(p.text)}</p></article>`).join('')}</div><ul class="legend">${cats.map(c => `<li><i class="c-${c}"></i>${esc(CATS[c].label)} <span>${esc(CATS[c].hint)}</span></li>`).join('')}</ul>`],
+    ['commands', 'First commands', `<h3>First commands</h3><p class="l-sub">${esc(d.code.title)}.</p><div class="code"><div class="code-head"><span>${esc(d.code.lang)}</span><button type="button" class="btn ghost sm" id="copy-code">Copy</button></div><pre id="code-text"><code>${hl(d.code.text)}</code></pre></div>`],
+    ['pitfalls', 'Strengths and pitfalls', `<h3>Strengths and pitfalls</h3><div class="sp"><div><p class="sp-k good">Strengths</p><ul>${d.strengths.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div><div><p class="sp-k bad">Watch out</p><ul>${d.pitfalls.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div></div>`],
+    ['facts', 'Uses and facts', `<h3>Where it fits</h3><ul class="uses">${d.uses.map(u => `<li>${esc(u)}</li>`).join('')}</ul><h3 style="margin-top:28px">Facts</h3><ul class="facts">${d.facts.map(u => `<li>${esc(u)}</li>`).join('')}</ul>`],
+  ];
+  const cur = panes.some(p => p[0] === S.lessonTab) ? S.lessonTab : 'overview';
+  $('#lesson-body').innerHTML = `<section class="lesson" aria-label="Lesson: ${esc(d.name)}">
+    <div class="l-tabs" role="tablist" aria-label="Lesson sections">${panes.map(([k, label]) => `<button type="button" role="tab" id="lt-${k}" aria-controls="lp-${k}" aria-selected="${k === cur}" data-lt="${k}">${label}</button>`).join('')}</div>
+    <div>${panes.map(([k, , html]) => `<div class="l-pane" role="tabpanel" id="lp-${k}" aria-labelledby="lt-${k}"${k === cur ? '' : ' hidden'}>${html}</div>`).join('')}</div></section>`;
+  $$('#lesson-body [data-lt]').forEach(b => b.addEventListener('click', () => {
+    S.lessonTab = b.dataset.lt;
+    $$('#lesson-body [data-lt]').forEach(x => x.setAttribute('aria-selected', x === b));
+    $$('#lesson-body .l-pane').forEach(p => { p.hidden = p.id !== 'lp-' + b.dataset.lt; });
+  }));
   $$('#parts-list li').forEach(li => li.querySelector('button').addEventListener('click', () => {
     const n = +li.dataset.part;
     const hero = $('#stage');
@@ -634,7 +623,7 @@ function renderCompare() {
       <td>${esc(d.compare.poe)}</td><td>${esc(d.compare.config)}</td><td class="num">${esc(d.compare.price)}</td>
     </tr>`).join('');
   $$('#compare-body tr').forEach(tr => {
-    const go = () => { setDevice(tr.dataset.id, true); $('#hero').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' }); };
+    const go = () => { setDevice(tr.dataset.id, true); location.hash = 'network-hardware'; };
     tr.addEventListener('click', go);
     tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
@@ -675,8 +664,12 @@ $('#crimp-reset').addEventListener('click', () => { crimpReset(); $('#crimp-msg'
 
 // ── Boot ────────────────────────────────────────────────────────────────────
 renderRack();
-const fromHash = (location.hash || '').slice(1);
+const fromHash = (location.hash || '').replace(/^#hw-/, '');
 setDevice(byId(fromHash) ? fromHash : (byId(store.get('nl-dev')) ? store.get('nl-dev') : 'home'), false);
 crimpReset();
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (byId(h) && h !== S.dev.id) setDevice(h, false); });
+// The shell owns routing; it calls these when the hardware tab is shown or a device link is opened.
+window.NetLab = {
+  setDevice: id => { if (byId(id) && id !== S.dev.id) setDevice(id, true); },
+  relayout: () => { if (stage.offsetParent) { renderViewer(); placeBadges(); } },
+};
 })();
