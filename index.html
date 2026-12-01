@@ -852,6 +852,48 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .gd-end { font-size: 14.5px; }
 .t-o.t-step code { color: var(--term-ok); background: #ffffff12; }
 @media (max-width: 960px) { .gd-jump { display: inline-flex; } .case .console { scroll-margin-top: 70px; } }
+
+/* ── Certificates ── */
+.cert-grid { list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.cert-card { --cc: var(--brand); position: relative; display: grid; gap: 8px; align-content: start; padding: 22px 18px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; }
+.cert-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; background: var(--cc); opacity: .35; }
+.cert-card.got::before { opacity: 1; }
+.cert-card.master { background: linear-gradient(160deg, color-mix(in srgb, var(--cc) 10%, var(--panel)), var(--panel) 60%); }
+.cert-k { font: 500 11.5px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.cert-t { font: 900 30px/1 var(--f-display); text-transform: uppercase; color: var(--cc); }
+.cert-need { font-size: 14px; color: var(--ink-2); }
+.cert-card.got .cert-need { color: var(--ok); font-weight: 600; }
+.cert-p { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; font: 500 12px var(--f-mono); color: var(--ink-3); }
+.cert-bar { height: 7px; border-radius: 99px; background: var(--panel-3); overflow: hidden; } .cert-bar i { display: block; height: 100%; background: var(--cc); border-radius: inherit; }
+.cert-card .btn { justify-self: start; margin-top: 4px; --acc: var(--cc); }
+.cert-page { --cc: var(--brand); padding-block: 26px 64px; display: grid; gap: 18px; }
+.cert-head h1 { font: 900 clamp(40px, 6vw, 76px)/.9 var(--f-display); text-transform: uppercase; color: var(--cc); margin-top: 6px; }
+.cert-head p:not(.kick) { margin-top: 10px; max-width: 70ch; color: var(--ink-2); }
+.cert-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 18px; padding: 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.cert-field { display: grid; gap: 6px; flex: 1 1 280px; }
+.cert-field label { font: 600 12px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.cert-field input { min-height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--bg); color: var(--ink); font: 500 17px var(--f-body); }
+.cert-field input:focus { outline: 2px solid var(--cc); outline-offset: 1px; }
+.cert-btns { display: flex; flex-wrap: wrap; gap: 8px; } .cert-btns .btn { --acc: var(--cc); }
+.cert-msg { flex-basis: 100%; font-size: 14px; color: var(--ink-2); } .cert-msg:empty { display: none; }
+.cert-frame { border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px #1a243314, 0 24px 50px -24px #1a243366; border: 1px solid var(--line); background: #fffdf8; }
+.cert-frame canvas { display: block; width: 100%; height: auto; }
+.cert-note { font-size: 13px; color: var(--ink-3); }
+.cert-locked { display: grid; gap: 12px; padding: 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.cert-locked h2 { font: 600 12px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-top: 6px; }
+.cert-p.big { font-size: 14px; max-width: 520px; } .cert-p.big b { color: var(--ink); }
+.cert-todo { margin: 0; padding-left: 20px; columns: 2 260px; gap: 28px; font-size: 14.5px; } .cert-todo li { margin-bottom: 4px; break-inside: avoid; }
+.cert-todo a { color: var(--ink); } .cert-todo a:hover { color: var(--cc); }
+.cert-more { font-size: 13.5px; color: var(--ink-3); }
+.cert-flag { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 18px; padding: 14px 16px; border-radius: 12px; background: var(--ok-soft); color: var(--ink); text-decoration: none; border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); }
+.cert-flag span { margin-left: auto; font-weight: 600; color: var(--ok); }
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  body * { visibility: hidden !important; }
+  #v-cert .cert-frame, #v-cert .cert-frame * { visibility: visible !important; }
+  #v-cert .cert-frame { position: fixed; inset: 0; border: 0; border-radius: 0; box-shadow: none; }
+  #v-cert .cert-frame canvas { width: 100%; height: 100%; object-fit: contain; }
+}
 </style>
 
 <header class="bar">
@@ -896,6 +938,12 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
         <div class="ach-head"><h2 id="ach-h">Achievements</h2><p id="ach-count"></p></div>
         <p class="ach-how">Stars come from hints: solve a case with none for <span class="stars">★★★</span>, with one or two for <span class="stars">★★☆</span>, with the step-by-step guide <span class="stars">★☆☆</span>. Your best result per case is kept, so you can always come back for three.</p>
         <ul class="ach-grid" id="ach-grid"></ul>
+      </section>
+
+      <section class="ach certs" id="certificates-home" aria-labelledby="cert-h">
+        <div class="ach-head"><h2 id="cert-h">Certificates</h2><p id="cert-count"></p></div>
+        <p class="ach-how">Finish the Linux course, or every case in a track, to earn a certificate with your name on it. Do all of it for the Ops Knight certificate. Download it as a PDF or an image.</p>
+        <ul class="cert-grid" id="cert-grid"></ul>
       </section>
 
       <section class="how" aria-labelledby="how-h">
@@ -1022,6 +1070,9 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
   <!-- CASE -->
   <section class="view" id="v-case" hidden><div class="wrap" id="case-root"></div></section>
 
+  <!-- CERTIFICATES -->
+  <section class="view" id="v-cert" hidden><div id="cert-root"></div></section>
+
   <!-- LEARN LINUX -->
   <section class="view" id="v-linux" hidden><div id="linux-root"></div></section>
 </main>
@@ -1039,6 +1090,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
     <nav class="foot-col" aria-label="Tracks"><h2>Tracks</h2><ul id="foot-tracks"></ul></nav>
     <nav class="foot-col" aria-label="Learn"><h2>Learn</h2><ul>
       <li><a href="#linux"><span class="t">Learn Linux from zero</span></a></li>
+      <li><a href="#certificates"><span class="t">Certificates</span></a></li>
       <li><a href="#network-guide"><span class="t">Field guides</span></a></li>
       <li><a href="#network-hardware"><span class="t">Hardware, panel by panel</span></a></li>
       <li><a href="#network-workbench"><span class="t">Workbenches</span></a></li>
@@ -1071,6 +1123,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 <script src="drills.js"></script>
 <script src="linux-lessons.js"></script>
 <script src="linux.js"></script>
+<script src="certs.js"></script>
 <script src="shell.js"></script>
 <script src="sync.js"></script>
 <script src="achieve.js"></script>

@@ -60,6 +60,7 @@ function renderHome() {
   $('#hero-start').href = '#case-' + next;
   $('#hero-start').textContent = done.size ? 'Take the next ticket' : 'Take the first ticket';
   OpsLinuxCourse.promo($('#lx-promo'));
+  OpsCertsUI.renderHome();
   $('#track-cards').innerHTML = ['it', 'sys', 'net', 'sec'].map(t => {
     const cs = CASES.filter(c => c.track === t), n = cs.filter(c => done.has(c.id)).length;
     return `<a class="track-card" data-track="${t}" href="#${SLUG[t]}">
@@ -104,7 +105,8 @@ function renderTrack(t, tab, topic) {
   $('#t-tabs').innerHTML = INFO[t].tabs.map(k => `<a href="#${SLUG[t]}${k === 'cases' ? '' : '-' + k}"${k === tab ? ' aria-current="page"' : ''}>${TAB_LABEL[k]}</a>`).join('');
   $$('.tpanel', v).forEach(p => { p.hidden = p.id !== 'p-' + tab; });
   if (tab === 'cases') {
-    $('#p-cases').innerHTML = `<div class="tpanel-intro"><h2>Incidents by level</h2><p>Each case is a simulated machine with something wrong. Levels mix all four tracks; every five cases you solve, anywhere, opens the next five.</p></div>
+    const certOn = OpsCerts.get()[t];
+    $('#p-cases').innerHTML = `${certOn ? `<a class="cert-flag" href="#cert-${t}"><b>Track complete.</b> Your ${INFO[t].name} certificate is ready. <span>View certificate →</span></a>` : ''}<div class="tpanel-intro"><h2>Incidents by level</h2><p>Each case is a simulated machine with something wrong. Levels mix all four tracks; every five cases you solve, anywhere, opens the next five.</p></div>
       ${progressHTML()}<div class="board" data-track="${t}">${levelBoard(c => c.track === t, true)}</div>`;
   }
   if (tab === 'guide') renderGuide(t, topic);
@@ -158,7 +160,9 @@ let last = null;
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   let view = 'home', t = null, tab = 'cases', topic = null, caseId = null, lesson = null;
+  let cert = null;
   if (h === 'linux' || h.startsWith('linux-')) { view = 'linux'; t = 'lnx'; lesson = h.slice(6) || null; }
+  else if (h === 'certificates' || h.startsWith('cert-')) { view = 'cert'; cert = h === 'certificates' ? null : h.slice(5); }
   else if (h.startsWith('case-')) { caseId = h.slice(5); view = CASES.some(c => c.id === caseId) ? 'case' : 'home'; t = CASES.find(c => c.id === caseId)?.track; }
   else if (h.startsWith('hw-')) { view = 'track'; t = DEVICES.find(d => d.id === h.slice(3))?.track || 'net'; tab = 'hardware'; window.NetLab?.setDevice(h.slice(3)); }
   else {
@@ -171,9 +175,10 @@ function route() {
   // On narrow screens the tab row scrolls sideways: keep the current tab in view.
   { const cur = $('.tabs-top [aria-current="page"]'), nav = $('.tabs-top'); if (cur && nav.scrollWidth > nav.clientWidth) { const a = cur.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; else if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; } }
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
-  const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : view === 'linux' ? lesson : '');
+  const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : view === 'linux' ? lesson : view === 'cert' ? cert : '');
   if (view === 'home') { renderHome(); document.title = 'Ops Knight · Franex Labs'; }
   if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Knight`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
+  if (view === 'cert' && key !== last) document.title = `${OpsCertsUI.render($('#cert-root'), cert)} · Ops Knight`;
   if (view === 'linux' && key !== last) document.title = `${OpsLinuxCourse.render($('#linux-root'), lesson)} · Ops Knight`;
   if (view === 'case' && key !== last) {
     const c = CASES.find(x => x.id === caseId);

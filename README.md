@@ -48,6 +48,12 @@ to look for in the output, and for file edits the exact change to make. A step m
 run its command or save the edit; Back and Next step move freely, and *I'll take it from here* switches back
 to solving it yourself. Guided solves earn one star, so there is still a reason to come back and solve it alone.
 
+**Certificates.** Finish the Linux course, or solve every case in a track, and you earn a certificate:
+Linux Command Line, IT Support, Sysadmin, Network and Security, plus the Ops Knight certificate for all
+40 cases and the whole course. Add your name and download it as an A4 PDF or a PNG (or print it). Each
+shows the completion date, your stats and a certificate ID. The date travels with your progress; the
+name stays on your device.
+
 **Pick up where you left off.** A case in progress is saved as you work: leave, reload or close the
 tab, and the machine is rebuilt exactly as you left it (commands, edited files, hints). Reset starts over.
 
@@ -96,6 +102,7 @@ Then open <http://localhost:8000>.
 | `linux.js` | The course page, the lesson screen and the home-page banner |
 | `progress.js`, `sync.js` | Solved cases, best scores, achievements and finished lessons; progress codes, sync links and Claude account sync |
 | `achieve.js` | Achievement rules, unlock toasts and the achievements grid |
+| `certs.js` | Certificate rules, the certificate drawing, and the PNG and PDF downloads |
 | `term.js` | The simulated host, shell and terminal UI |
 | `cases.js` | First case batch, the case view and shared case helpers |
 | `itdesk.js` | Helpdesk console (cmdlets over a simulated directory) and the IT Support cases |

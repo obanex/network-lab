@@ -18,14 +18,14 @@ const modOf = l => MODULES[l.modIndex];
 // ── Course page ─────────────────────────────────────────────────────────────
 function renderCourse(root) {
   const d = done(), n = LESSONS.filter(l => d.has(l.id)).length, next = nextUp();
-  const go = next ? `<a class="btn" href="#linux-${next.id}">${n ? `Continue: ${next.no} ${esc(next.title)}` : 'Start lesson 1.1'}</a>` : `<a class="btn" href="#linux-${LESSONS[0].id}">Course complete · start again</a>`;
+  const go = next ? `<a class="btn${OpsCerts.get().linux ? ' ghost' : ''}" href="#linux-${next.id}">${n ? `Continue: ${next.no} ${esc(next.title)}` : 'Start lesson 1.1'}</a>` : `<a class="btn ghost" href="#linux-${LESSONS[0].id}">Start again</a>`;
   root.innerHTML = `<div class="lx" data-track="lnx">
     <div class="thead lx-head"><div class="wrap">
       <div class="thead-row"><h1>Linux</h1><p>Learn the command line from zero. ${LESSONS.length} short lessons, each with a real terminal and tasks that tick themselves as you work.</p></div>
       <div class="lx-sum">
         <div class="lx-prog"><div class="lx-bar" aria-hidden="true">${MODULES.map(md => { const ls = LESSONS.filter(l => l.mod === md.id); return `<span><i style="width:${ls.filter(l => d.has(l.id)).length / ls.length * 100}%"></i></span>`; }).join('')}</div>
           <p><b>${n} of ${LESSONS.length}</b> lessons done${n === LESSONS.length ? ' · course complete' : ''}</p></div>
-        <div class="lx-go">${go}<button type="button" class="btn ghost" data-cheat>Cheat sheet</button></div>
+        <div class="lx-go">${OpsCerts.get().linux ? '<a class="btn" href="#cert-linux">Your certificate</a>' : ''}${go}<button type="button" class="btn ghost" data-cheat>Cheat sheet</button></div>
       </div>
     </div></div>
     <div class="wrap lx-body">
@@ -70,7 +70,7 @@ function openLesson(l, root) {
       <ol class="tk-obj lx-tasks" id="lx-tasks"></ol>
       <p class="tk-how">Tasks tick themselves as you work in the terminal.${hasQ ? ' Answer questions by typing <code>submit</code> and your answer.' : ''} Stuck? <b>Show me</b> reveals a command.</p>
       <section class="tk-learned" id="lx-done" hidden><h2 class="tk-h">Lesson complete</h2><ul class="lx-recap">${l.recap.map(r => `<li>${r}</li>`).join('')}</ul>
-        ${next ? `<a class="btn" href="#linux-${next.id}">Next: ${next.no} ${esc(next.title)} →</a>` : `<a class="btn" href="#linux">You finished the course · back to Linux</a>`}</section>
+        ${next ? `<a class="btn" href="#linux-${next.id}">Next: ${next.no} ${esc(next.title)} →</a>` : `<a class="btn" href="#cert-linux">You finished the course · get your certificate</a>`}</section>
       <nav class="lx-pn" aria-label="Lessons">${prev ? `<a href="#linux-${prev.id}"><small>Previous</small>${prev.no} ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a class="nx" href="#linux-${next.id}"><small>Next</small>${next.no} ${esc(next.title)}</a>` : ''}</nav>
       <div class="tk-actions"><button type="button" class="btn ghost sm" id="lx-reset">Reset the machine</button></div>
     </aside>

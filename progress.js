@@ -19,7 +19,7 @@ window.OpsProgress = (() => {
     merge(ids, source = 'sync') { const s = new Set(this.get()); const before = s.size; for (const id of ids || []) if (typeof id === 'string') s.add(id); if (s.size === before) return 0; write([...s]); emit('ops-progress', source); return s.size - before; },
     // Starting over clears scores, achievements and saved cases too.
     clear() {
-      write([]); OpsScores.clear(); OpsAch.clear(); OpsLinux.clear();
+      write([]); OpsScores.clear(); OpsAch.clear(); OpsLinux.clear(); OpsCerts.clear();
       try { Object.keys(localStorage).filter(k => k.startsWith('ops-run:')).forEach(drop); } catch (e) { /* ignore */ }
       emit('ops-progress', 'reset');
     },
@@ -71,5 +71,17 @@ const idSet = key => {
 window.OpsAch = idSet('ops-ach');
 // Linux lessons finished.
 window.OpsLinux = idSet('ops-linux');
+// Certificates earned: { id: 'YYYY-MM-DD' }. Merging keeps the earliest date.
+window.OpsCerts = (() => {
+  const KEY = 'ops-certs'; let mem = {};
+  const read = () => { const v = load(KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : mem; };
+  const ok = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  return {
+    get: () => ({ ...read() }),
+    grant(id, date) { const all = read(); if (all[id]) return false; mem = { ...all, [id]: date }; save(KEY, mem); return true; },
+    merge(other) { if (!other || typeof other !== 'object') return 0; const all = { ...read() }; let n = 0; for (const [id, d] of Object.entries(other)) if (ok(d) && (!all[id] || d < all[id])) { all[id] = d; n++; } if (n) { mem = all; save(KEY, all); } return n; },
+    clear() { mem = {}; save(KEY, {}); },
+  };
+})();
 window.OpsSeen = { guides: idSet('ops-seen-guides'), devices: idSet('ops-seen-devices') };
 })();

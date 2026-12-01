@@ -32,7 +32,7 @@ const cloud = { state: 'none', note: '', ref: null, remote: null, writing: false
 const setCloud = (state, note = '') => { cloud.state = state; cloud.note = note; paintBadge(); if (!$('#sync-dlg').hidden) render(); };
 async function push() {
   if (!cloud.ref || cloud.state === 'readonly') return;
-  const local = OpsProgress.get(), doc = { solved: [...local].sort(), scores: OpsScores.get(), ach: [...OpsAch.get()].sort(), linux: [...OpsLinux.get()].sort() };
+  const local = OpsProgress.get(), doc = { solved: [...local].sort(), scores: OpsScores.get(), ach: [...OpsAch.get()].sort(), linux: [...OpsLinux.get()].sort(), certs: OpsCerts.get() };
   const sig = JSON.stringify(doc);
   if (cloud.remote === sig) return;
   if (cloud.writing) { cloud.again = true; return; }
@@ -53,7 +53,8 @@ async function startCloud() {
   const slow = setTimeout(() => { if (cloud.state === 'connecting') setCloud('connecting', 'Still reaching your account… progress is safe on this device meanwhile.'); }, 10000);
   cloud.ref.onSnapshot(snap => {
     const d = snap.exists ? snap.data() : {}, ids = Array.isArray(d.solved) ? d.solved : [];
-    cloud.remote = JSON.stringify({ solved: [...ids].sort(), scores: d.scores || {}, ach: Array.isArray(d.ach) ? [...d.ach].sort() : [], linux: Array.isArray(d.linux) ? [...d.linux].sort() : [] });
+    cloud.remote = JSON.stringify({ solved: [...ids].sort(), scores: d.scores || {}, ach: Array.isArray(d.ach) ? [...d.ach].sort() : [], linux: Array.isArray(d.linux) ? [...d.linux].sort() : [], certs: d.certs && typeof d.certs === 'object' ? d.certs : {} });
+    if (OpsCerts.merge(d.certs)) window.dispatchEvent(new CustomEvent('ops-certs', { detail: { source: 'cloud' } }));
     if (Array.isArray(d.linux) && OpsLinux.add(...d.linux.filter(x => typeof x === 'string'))) window.dispatchEvent(new CustomEvent('ops-linux', { detail: { source: 'cloud' } }));
     OpsScores.merge(d.scores, 'cloud');
     if (Array.isArray(d.ach) && OpsAch.add(...d.ach.filter(x => typeof x === 'string'))) window.dispatchEvent(new CustomEvent('ops-ach', { detail: { source: 'cloud' } }));
@@ -68,6 +69,7 @@ async function startCloud() {
 window.addEventListener('ops-scores', e => { if (e.detail?.source !== 'cloud') push(); });
 window.addEventListener('ops-ach', e => { if (e.detail?.source !== 'cloud') push(); });
 window.addEventListener('ops-linux', e => { if (e.detail?.source !== 'cloud') push(); });
+window.addEventListener('ops-certs', e => { if (e.detail?.source !== 'cloud') push(); });
 window.addEventListener('ops-progress', e => { if (e.detail?.source !== 'cloud') push(); paintBadge(); if (!$('#sync-dlg').hidden) render(); });
 
 // ── Dialog ──────────────────────────────────────────────────────────────────
@@ -95,7 +97,7 @@ function render() {
     <section><h3>Load a code</h3><form class="sync-load" id="sync-form"><label for="sync-input" class="vh">Progress code</label><input id="sync-input" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="OPS-A000-0000"><button type="submit" class="btn">Load</button></form>
       ${msg ? `<p class="sync-msg ${msg[0]}" role="status">${esc(msg[1])}</p>` : ''}</section>
     <section class="sync-danger"><h3>Start over</h3><p>Clears every solved case${cloud.state === 'on' ? ' here and in your Claude account' : ' on this device'}. Levels lock again.</p>
-      ${confirmReset ? `<p class="sync-sub">This clears solved cases, stars, achievements, finished Linux lessons and anything in progress${cloud.state === 'on' ? ', here and in your account' : ' on this device'}.</p><div class="sync-row"><button type="button" class="btn bad" data-a="reset-yes">Yes, clear everything</button><button type="button" class="btn ghost" data-a="reset-no">Keep it</button></div>` : '<button type="button" class="btn ghost sm bad-t" data-a="reset">Clear progress…</button>'}</section>
+      ${confirmReset ? `<p class="sync-sub">This clears solved cases, stars, achievements, finished Linux lessons, certificates and anything in progress${cloud.state === 'on' ? ', here and in your account' : ' on this device'}.</p><div class="sync-row"><button type="button" class="btn bad" data-a="reset-yes">Yes, clear everything</button><button type="button" class="btn ghost" data-a="reset-no">Keep it</button></div>` : '<button type="button" class="btn ghost sm bad-t" data-a="reset">Clear progress…</button>'}</section>
   </div>`;
   $('#sync-form', dlg).addEventListener('submit', e => {
     e.preventDefault();
@@ -122,7 +124,7 @@ dlg.addEventListener('click', e => {
   if (a === 'skip-in') { incoming = null; render(); }
   if (a === 'reset') { confirmReset = true; render(); }
   if (a === 'reset-no') { confirmReset = false; render(); }
-  if (a === 'reset-yes') { confirmReset = false; OpsProgress.clear(); if (cloud.ref && cloud.state === 'on') { cloud.remote = null; cloud.ref.set({ solved: [], scores: {}, ach: [], linux: [], updated: new Date().toISOString(), v: 2 }).catch(() => {}); } msg = ['ok', 'Progress cleared.']; render(); }
+  if (a === 'reset-yes') { confirmReset = false; OpsProgress.clear(); if (cloud.ref && cloud.state === 'on') { cloud.remote = null; cloud.ref.set({ solved: [], scores: {}, ach: [], linux: [], certs: {}, updated: new Date().toISOString(), v: 2 }).catch(() => {}); } msg = ['ok', 'Progress cleared.']; render(); }
 });
 let lastFocus = null;
 function open() { lastFocus = document.activeElement; msg = null; confirmReset = false; render(); dlg.hidden = false; $('.sync-x', dlg).focus(); }
