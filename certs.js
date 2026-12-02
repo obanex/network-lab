@@ -1,5 +1,5 @@
-// Ops Knight certificates: earned by finishing the Linux course, by solving every case in a track,
-// and (the Ops Knight certificate) by doing all of it. The date each was earned is kept with your
+// Ops Lab certificates: earned by finishing the Linux course, by solving every case in a track,
+// and (the Ops Lab certificate) by doing all of it. The date each was earned is kept with your
 // progress; the name printed on it stays on this device. Certificates are drawn on a canvas and can be
 // saved as PNG or as a one-page A4 PDF built here in the browser.
 (() => {
@@ -36,7 +36,7 @@ const CERTS = [
   track('sys', 'SYS', 'Sysadmin', '#b35f00', 'Full disks, failed services, permissions, runaway jobs, expired certificates, out-of-memory crashes, silent backup failures, cron and inode exhaustion.'),
   track('net', 'NET', 'Network', '#2463d6', 'Missing routes and dead DNS, firewalls, duplex mismatches, DNS zones, IP conflicts, time sync, VLANs, tunnel MTU and ISP failover.'),
   track('sec', 'SEC', 'Security', '#c92f47', 'Brute force, break-ins, leaked secrets, SQL injection, phishing, privilege escalation, ransomware, exposed services, web shells and rogue accounts.'),
-  { id: 'master', code: 'OPS', colour: '#a8741a', title: 'Ops Knight', kicker: 'The full programme', verb: 'has completed the full programme',
+  { id: 'master', code: 'OPS', colour: '#a8741a', title: 'Ops Lab', kicker: 'The full programme', verb: 'has completed the full programme',
     desc: `All ${CASES.length} incidents across IT Support, Sysadmin, Network and Security, and all ${LESSONS.length} lessons of the Linux command line course.`,
     need: `Solve all ${CASES.length} cases and finish the Linux course.`,
     progress: () => { const s = solved(); return { have: CASES.filter(c => s.has(c.id)).length + LESSONS.filter(l => lessons().has(l.id)).length, of: CASES.length + LESSONS.length, unit: 'cases and lessons' }; },
@@ -56,7 +56,7 @@ function check(quiet) {
 }
 
 // A short ID from the certificate, the name and the date, so the same certificate always shows the same ID.
-const certId = (c, name, date) => { let h = 2166136261; for (const ch of `${c.id}|${name.trim().toLowerCase()}|${date}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; const A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; let s = ''; for (let i = 0; i < 6; i++) { s += A[h % 32]; h = (Math.floor(h / 32) ^ Math.imul(i + 7, 2654435761)) >>> 0; } return `OK-${c.code}-${s}`; };
+const certId = (c, name, date) => { let h = 2166136261; for (const ch of `${c.id}|${name.trim().toLowerCase()}|${date}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0; const A = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; let s = ''; for (let i = 0; i < 6; i++) { s += A[h % 32]; h = (Math.floor(h / 32) ^ Math.imul(i + 7, 2654435761)) >>> 0; } return `OL-${c.code}-${s}`; };
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
 const W = 2000, H = 1414; // A4 landscape proportions
@@ -90,8 +90,8 @@ function draw(canvas, c, name, date) {
   ctx.strokeStyle = '#C2410C'; ctx.beginPath(); ctx.moveTo(sx + 54 * k, sy + 10 * k); ctx.lineTo(sx + 39 * k, sy + 25 * k); ctx.moveTo(sx + 25 * k, sy + 39 * k); ctx.lineTo(sx + 10 * k, sy + 54 * k); ctx.stroke();
   setFont(ctx, 700, 40, F.body); ctx.fillStyle = '#0B0B0C'; ctx.textAlign = 'left'; ctx.fillText('FRANEX', sx + 92, sy + 50);
   const fw = ctx.measureText('FRANEX').width; setFont(ctx, 400, 40, F.body); ctx.fillStyle = ink3; ctx.fillText('LABS', sx + 92 + fw + 12, sy + 50);
-  // OPS KNIGHT split-flap tiles, top right
-  const word = 'OPS KNIGHT', tw = 42, th = 60, gap = 6, total = [...word].length * (tw + gap) - gap; let tx = W - 150 - total;
+  // OPS LAB split-flap tiles, top right
+  const word = 'OPS LAB', tw = 42, th = 60, gap = 6, total = [...word].length * (tw + gap) - gap; let tx = W - 150 - total;
   setFont(ctx, 600, 34, F.mono);
   for (const ch of word) {
     if (ch !== ' ') { rr(ctx, tx, 148, tw, th, 7); ctx.fillStyle = '#1d2125'; ctx.fill(); ctx.save(); ctx.clip(); ctx.fillStyle = '#16191c'; ctx.fillRect(tx, 148 + th / 2, tw, th / 2); ctx.restore(); ctx.fillStyle = '#f3efe4'; ctx.textAlign = 'center'; ctx.fillText(ch, tx + tw / 2, 148 + th / 2 + 12); ctx.fillStyle = '#000000a6'; ctx.fillRect(tx, 148 + th / 2, tw, 2); }
@@ -113,7 +113,8 @@ function draw(canvas, c, name, date) {
   ctx.fillStyle = ink2; setFont(ctx, 400, 30, F.body); ctx.textAlign = 'center';
   wrapLines(ctx, c.desc, 1240).slice(0, 2).forEach((l, i) => ctx.fillText(l, cx, after + 106 + i * 44));
   // Stats
-  const stats = [...c.stats(), [shortDate(date), 'Completed']], colW = 330, sx0 = cx - (stats.length * colW) / 2 + colW / 2, sy0 = 1085;
+  // Four columns sit a little left and closer together so the last one clears the seal.
+  const stats = [...c.stats(), [shortDate(date), 'Completed']], colW = stats.length > 3 ? 280 : 330, mid = stats.length > 3 ? cx - 50 : cx, sx0 = mid - (stats.length * colW) / 2 + colW / 2, sy0 = 1085;
   stats.forEach(([v, label], i) => {
     const x = sx0 + i * colW;
     if (i) { ctx.strokeStyle = '#e2dccd'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - colW / 2, sy0 - 66); ctx.lineTo(x - colW / 2, sy0 + 36); ctx.stroke(); }
@@ -125,11 +126,11 @@ function draw(canvas, c, name, date) {
   ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(qx, qy, 104, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#ffffffcc'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(qx, qy, 88, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#ffffff'; setFont(ctx, 900, c.code.length > 2 ? 62 : 72, F.disp); ctx.textAlign = 'center'; ctx.fillText(c.code, qx, qy + 20);
-  setFont(ctx, 600, 15, F.mono); spaced(ctx, 'OPS KNIGHT', qx, qy - 44, 2); ctx.textAlign = 'center'; setFont(ctx, 400, 26, F.body); ctx.fillText('★ ★ ★', qx, qy + 62);
+  setFont(ctx, 600, 15, F.mono); spaced(ctx, 'OPS LAB', qx, qy - 44, 2); ctx.textAlign = 'center'; setFont(ctx, 400, 26, F.body); ctx.fillText('★ ★ ★', qx, qy + 62);
   // Footer: ID and issuer
   ctx.textAlign = 'left'; ctx.fillStyle = ink3; setFont(ctx, 500, 20, F.mono); spaced(ctx, 'CERTIFICATE ID', 190, H - 250, 4, 'left');
   ctx.fillStyle = ink; setFont(ctx, 600, 30, F.mono); ctx.fillText(certId(c, name, date), 190, H - 208);
-  ctx.fillStyle = ink3; setFont(ctx, 400, 24, F.body); ctx.fillText(`Issued ${longDate(date)} by Franex Labs · Ops Knight, hands-on IT operations training`, 190, H - 166);
+  ctx.fillStyle = ink3; setFont(ctx, 400, 24, F.body); ctx.fillText(`Issued ${longDate(date)} by Franex Labs · Ops Lab, hands-on IT operations training`, 190, H - 166);
 }
 
 // A one-page A4 landscape PDF around a JPEG of the canvas.
@@ -145,7 +146,7 @@ async function pdfBlob(canvas) {
   obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
   obj(4, `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream');
   obj(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-  obj(6, '<< /Title (Ops Knight certificate) /Producer (Ops Knight by Franex Labs) >>');
+  obj(6, '<< /Title (Ops Lab certificate) /Producer (Ops Lab by Franex Labs) >>');
   const xref = len;
   push(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
@@ -191,7 +192,7 @@ function render(root, id) {
   if (!c) {
     current = null;
     root.innerHTML = `<div class="wrap cert-page"><a class="tk-back" href="#home">← Home</a>
-      <header class="cert-head"><p class="kick">Certificates</p><h1>Certificates</h1><p>Finish the Linux course, or every case in a track, to earn a certificate with your name on it. Do all of it for the Ops Knight certificate.</p></header>
+      <header class="cert-head"><p class="kick">Certificates</p><h1>Certificates</h1><p>Finish the Linux course, or every case in a track, to earn a certificate with your name on it. Do all of it for the Ops Lab certificate.</p></header>
       <ul class="cert-grid">${cardsHTML()}</ul></div>`;
     return 'Certificates';
   }
@@ -229,7 +230,7 @@ function render(root, id) {
   root.querySelector('.cert-btns').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (b.dataset.print !== undefined) { window.print(); return; }
-    const kind = b.dataset.dl, file = `ops-knight-${c.id}-certificate.${kind}`;
+    const kind = b.dataset.dl, file = `ops-lab-${c.id}-certificate.${kind}`;
     msg.textContent = 'Preparing…';
     try {
       const blob = kind === 'pdf' ? await pdfBlob(canvas) : await new Promise(r => canvas.toBlob(r, 'image/png'));

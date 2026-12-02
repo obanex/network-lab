@@ -1,4 +1,4 @@
-// Ops Knight · Learn Linux: the course page (#linux) and the lesson screen (#linux-ID).
+// Ops Lab · Learn Linux: the course page (#linux) and the lesson screen (#linux-ID).
 // A lesson is a short explanation, a terminal and a task list that ticks as the machine changes.
 // Lessons in progress are saved as the commands typed and replayed on return, like cases.
 (() => {

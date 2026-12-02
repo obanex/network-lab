@@ -1,4 +1,4 @@
-// Ops Knight hardware for the IT Support, Sysadmin and Security tracks, plus per-track comparison columns
+// Ops Lab hardware for the IT Support, Sysadmin and Security tracks, plus per-track comparison columns
 // and reference tables. Devices use the same drawing primitives as the network catalogue in data.js.
 DEVICES.forEach(d => { d.track ||= 'net'; });
 

@@ -1,4 +1,4 @@
-// Ops Knight shell: hash routing between the home board, the four track pages, the case view and the Linux course,
+// Ops Lab shell: hash routing between the home board, the four track pages, the case view and the Linux course,
 // plus the level locks and the theme picker.
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
@@ -83,7 +83,7 @@ $('#foot-sync')?.addEventListener('click', () => $('#sync-btn')?.click());
 $('#to-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 { const y = $('#foot-year'); if (y) y.textContent = String(Math.max(2026, new Date().getFullYear())); }
 function animateFlap() {
-  const el = $('#hero-flap'), word = 'OPS KNIGHT';
+  const el = $('#hero-flap'), word = 'OPS LAB';
   el.innerHTML = [...word].map(c => `<i${c === ' ' ? ' class="sp"' : ''}>${c === ' ' ? '' : c}</i>`).join('');
   if (reduced) return;
   const tiles = $$('i', el), pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/';
@@ -176,14 +176,14 @@ function route() {
   { const cur = $('.tabs-top [aria-current="page"]'), nav = $('.tabs-top'); if (cur && nav.scrollWidth > nav.clientWidth) { const a = cur.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; else if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; } }
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
   const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : view === 'linux' ? lesson : view === 'cert' ? cert : '');
-  if (view === 'home') { renderHome(); document.title = 'Ops Knight · Franex Labs'; }
-  if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Knight`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
-  if (view === 'cert' && key !== last) document.title = `${OpsCertsUI.render($('#cert-root'), cert)} · Ops Knight`;
-  if (view === 'linux' && key !== last) document.title = `${OpsLinuxCourse.render($('#linux-root'), lesson)} · Ops Knight`;
+  if (view === 'home') { renderHome(); document.title = 'Ops Lab · Franex Labs'; }
+  if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
+  if (view === 'cert' && key !== last) document.title = `${OpsCertsUI.render($('#cert-root'), cert)} · Ops Lab`;
+  if (view === 'linux' && key !== last) document.title = `${OpsLinuxCourse.render($('#linux-root'), lesson)} · Ops Lab`;
   if (view === 'case' && key !== last) {
     const c = CASES.find(x => x.id === caseId);
     if (locked) renderLocked(caseId); else OpsCases.open(caseId, $('#case-root'));
-    document.title = `${c.title} · Ops Knight`;
+    document.title = `${c.title} · Ops Lab`;
   }
   if (key !== last || view === 'track') window.scrollTo(0, 0);
   last = key;

@@ -1,4 +1,4 @@
-# Ops Knight
+# Ops Lab
 
 *A Franex Labs project.*
 
@@ -49,7 +49,7 @@ run its command or save the edit; Back and Next step move freely, and *I'll take
 to solving it yourself. Guided solves earn one star, so there is still a reason to come back and solve it alone.
 
 **Certificates.** Finish the Linux course, or solve every case in a track, and you earn a certificate:
-Linux Command Line, IT Support, Sysadmin, Network and Security, plus the Ops Knight certificate for all
+Linux Command Line, IT Support, Sysadmin, Network and Security, plus the Ops Lab certificate for all
 40 cases and the whole course. Add your name and download it as an A4 PDF or a PNG (or print it). Each
 shows the completion date, your stats and a certificate ID. The date travels with your progress; the
 name stays on your device.

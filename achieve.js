@@ -1,4 +1,4 @@
-// Ops Knight achievements: milestones earned from solved cases, best scores, Linux lessons and what you have explored.
+// Ops Lab achievements: milestones earned from solved cases, best scores, Linux lessons and what you have explored.
 // Each is checked whenever progress changes; new ones are stored, announced with a toast and drawn on
 // the home page. Progress that already existed when this loads is granted quietly, without toasts.
 (() => {

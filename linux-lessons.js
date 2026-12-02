@@ -1,4 +1,4 @@
-// Ops Knight · Learn Linux: 36 short lessons in nine modules. Each lesson explains one idea, then gives
+// Ops Lab · Learn Linux: 36 short lessons in nine modules. Each lesson explains one idea, then gives
 // tasks that are checked against a simulated machine as you type. A task's `check` sees the machine (m),
 // the line you just ran, and its output; `answers` marks a question you answer with "submit ANSWER".
 (() => {

@@ -1,4 +1,4 @@
-// Ops Knight cases, second batch: certificates, memory, backups, link speed, DNS zones, IP conflicts,
+// Ops Lab cases, second batch: certificates, memory, backups, link speed, DNS zones, IP conflicts,
 // privilege escalation and ransomware. Also defines the five unlockable levels.
 (() => {
 const { R, pad, join, lines, M, G, CMDS } = OpsTerm;

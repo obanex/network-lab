@@ -1,4 +1,4 @@
-// Ops Knight walkthroughs: an optional step-by-step path through every case. Each step says what to do
+// Ops Lab walkthroughs: an optional step-by-step path through every case. Each step says what to do
 // and why, gives the command, and says what to look for in the output. Edits name the exact change;
 // their `apply` function makes the same change, so the headless tests can follow the guide end to end.
 (() => {
