@@ -36,8 +36,8 @@ function levelBoard(filter, expandLocked) {
     const n = lv.ids.filter(id => done.has(id)).length, isOpen = i < open;
     const need = 5 * i - done.size;
     const state = isOpen ? `${n}/${lv.ids.length} solved` : `Locked · solve ${need} more case${need === 1 ? '' : 's'}`;
-    const body = isOpen || expandLocked ? `<div class="rows">${cs.map(c => row(c, done, isOpen)).join('')}</div>` : '';
-    return `<section class="lvl${isOpen ? '' : ' is-locked'}" aria-label="Level ${i + 1}"><header class="lv-head"><span class="lv-n">${flap('L' + (i + 1), isOpen ? '' : 'dim')}</span><b>${lv.name}</b><span class="lv-state">${isOpen ? '' : lock}${state}</span></header>${body}</section>`;
+    const body = isOpen || expandLocked ? `<div class="rows">${cs.map(c => row(c, done, isOpen, true)).join('')}</div>` : '';
+    return `<section class="lvl${isOpen ? '' : ' is-locked'}" aria-label="Level ${i + 1}"><header class="lv-head"><span class="hb-lvn">Level ${i + 1}</span><b>${lv.name}</b><span class="lv-state">${isOpen ? '' : lock}${state}</span></header>${body}</section>`;
   }).join('');
 }
 function progressHTML() {
@@ -131,8 +131,12 @@ function renderTrack(t, tab, topic) {
   const v = $('#v-track');
   v.dataset.track = t;
   $('#t-name').textContent = INFO[t].name;
+  $('#t-ico').innerHTML = icon(t);
+  { const cs = CASES.filter(c => c.track === t), n = cs.filter(c => solved().has(c.id)).length;
+    $('#t-stats').innerHTML = [[`${n}/${cs.length}`, 'cases solved'], [OpsGuides[t].length, 'field guides'], [DEVICES.filter(d => d.track === t).length, 'devices']].map(([v, l]) => `<div><dt>${l}</dt><dd>${v}</dd></div>`).join(''); }
   $('#t-blurb').textContent = INFO[t].blurb;
   $('#t-tabs').innerHTML = INFO[t].tabs.map(k => `<a href="#${SLUG[t]}${k === 'cases' ? '' : '-' + k}"${k === tab ? ' aria-current="page"' : ''}>${TAB_LABEL[k]}</a>`).join('');
+  { const nav = $('#t-tabs'), cur = $('[aria-current="page"]', nav); if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft += cur.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16; }
   $$('.tpanel', v).forEach(p => { p.hidden = p.id !== 'p-' + tab; });
   if (tab === 'cases') {
     const certOn = OpsCerts.get()[t];
