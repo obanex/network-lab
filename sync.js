@@ -70,6 +70,8 @@ window.addEventListener('ops-scores', e => { if (e.detail?.source !== 'cloud') p
 window.addEventListener('ops-ach', e => { if (e.detail?.source !== 'cloud') push(); });
 window.addEventListener('ops-linux', e => { if (e.detail?.source !== 'cloud') push(); });
 window.addEventListener('ops-certs', e => { if (e.detail?.source !== 'cloud') push(); });
+// The Progress dialog shows the Ops Lab account state, so redraw it when that changes.
+window.addEventListener('ops-account', () => { if (!$('#sync-dlg').hidden) render(); });
 window.addEventListener('ops-progress', e => { if (e.detail?.source !== 'cloud') push(); paintBadge(); if (!$('#sync-dlg').hidden) render(); });
 
 // ── Dialog ──────────────────────────────────────────────────────────────────
@@ -91,13 +93,14 @@ function render() {
     <p class="sync-sub">Level ${levels} of ${OpsCases.LEVELS?.length || 5} unlocked on this device.</p>
     ${incoming ? `<div class="sync-in"><b>This link carries ${incoming.length} solved case${incoming.length === 1 ? '' : 's'}.</b><span>${incoming.filter(i => !ids.includes(i)).length} of them are new on this device. Merging keeps everything you’ve already solved here.</span><div class="sync-row"><button type="button" class="btn" data-a="merge-in">Merge into this device</button><button type="button" class="btn ghost" data-a="skip-in">Not now</button></div></div>` : ''}
     ${cloudLine ? `<div class="sync-cloud ${cloudLine[0]}"><i aria-hidden="true"></i><span>${esc(cloudLine[1])}</span></div>` : ''}
+    ${window.OpsAccount ? (window.OpsAccount.user ? `<div class="sync-cloud ok"><i aria-hidden="true"></i><span>Saved to your Ops Lab account (${esc(window.OpsAccount.user.email)}). Sign in on any device to pick up where you left off. <button type="button" class="acct-link" data-a="account">Manage account</button></span></div>` : `<div class="sync-cloud"><i aria-hidden="true"></i><span>Create a free account to keep your progress safe and use it on any device. <button type="button" class="acct-link" data-a="account">Sign in or create an account</button></span></div>`) : ''}
     <section><h3>Your progress code</h3><p>Type it on another device under “Load a code”. It records only which cases you’ve solved.</p>
       <div class="sync-code"><output id="sync-code" aria-label="Progress code">${code.pretty}</output><button type="button" class="btn ghost sm" data-a="copy-code">Copy</button></div></section>
     ${inClaude() ? '' : `<section><h3>Sync link</h3><p>Or open this link on your phone or another computer.</p><div class="sync-code link"><output id="sync-link">${esc(link)}</output><button type="button" class="btn ghost sm" data-a="copy-link">Copy</button></div></section>`}
     <section><h3>Load a code</h3><form class="sync-load" id="sync-form"><label for="sync-input" class="vh">Progress code</label><input id="sync-input" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="OPS-A000-0000"><button type="submit" class="btn">Load</button></form>
       ${msg ? `<p class="sync-msg ${msg[0]}" role="status">${esc(msg[1])}</p>` : ''}</section>
-    <section class="sync-danger"><h3>Start over</h3><p>Clears every solved case${cloud.state === 'on' ? ' here and in your Claude account' : ' on this device'}. Levels lock again.</p>
-      ${confirmReset ? `<p class="sync-sub">This clears solved cases, stars, achievements, finished Linux lessons, certificates and anything in progress${cloud.state === 'on' ? ', here and in your account' : ' on this device'}.</p><div class="sync-row"><button type="button" class="btn bad" data-a="reset-yes">Yes, clear everything</button><button type="button" class="btn ghost" data-a="reset-no">Keep it</button></div>` : '<button type="button" class="btn ghost sm bad-t" data-a="reset">Clear progress…</button>'}</section>
+    <section class="sync-danger"><h3>Start over</h3><p>Clears every solved case${cloud.state === 'on' ? ' here and in your Claude account' : window.OpsAccount?.user ? ' here and in your Ops Lab account' : ' on this device'}. Levels lock again.</p>
+      ${confirmReset ? `<p class="sync-sub">This clears solved cases, stars, achievements, finished Linux lessons, certificates and anything in progress${cloud.state === 'on' || window.OpsAccount?.user ? ', here and in your account' : ' on this device'}.</p><div class="sync-row"><button type="button" class="btn bad" data-a="reset-yes">Yes, clear everything</button><button type="button" class="btn ghost" data-a="reset-no">Keep it</button></div>` : '<button type="button" class="btn ghost sm bad-t" data-a="reset">Clear progress…</button>'}</section>
   </div>`;
   $('#sync-form', dlg).addEventListener('submit', e => {
     e.preventDefault();
@@ -118,6 +121,7 @@ dlg.addEventListener('click', e => {
   const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
   const ids = OpsProgress.get();
   if (a === 'close') close();
+  if (a === 'account') { close(); window.OpsAccount?.open(); }
   if (a === 'copy-code') copy(encode(ids).pretty, e.target);
   if (a === 'copy-link') copy(`${location.origin}${location.pathname}#sync-${encode(ids).raw}`, e.target);
   if (a === 'merge-in') { const n = OpsProgress.merge(incoming, 'link'); incoming = null; msg = ['ok', n ? `Merged: ${n} new solved case${n === 1 ? '' : 's'} added.` : 'Nothing new: this device already had all of them.']; render(); }

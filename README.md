@@ -64,6 +64,11 @@ such as a no-hint P1, finishing a track, beating a case's time estimate, or fini
 **Works on phones.** On touch screens the terminal gets a key row with Tab, arrows and the symbols phone
 keyboards hide (`| / - ~ * > $`), plus Ctrl+C.
 
+**Accounts.** On the website, learners can create a free account with an email and password (Supabase).
+Their progress (solved cases, stars, achievements, lessons and certificates) is saved to the account and
+merges with whatever is on the device when they sign in, so it follows them to any browser. Each
+learner's row is protected by row-level security: only they can read or change it.
+
 **Progress across devices.** In the Claude artifact, progress is saved to your Claude account
 automatically. Anywhere, the Progress button gives a short code (like `OPS-A000-07Y`) and a sync link;
 enter the code or open the link on another device and the solved cases merge. (Codes carry solved cases only; finished Linux lessons sync through the Claude account.)
@@ -100,6 +105,7 @@ Then open <http://localhost:8000>.
 | `shell.js` | Routing, home board, track pages, field-guide reader |
 | `linux-lessons.js` | The Linux course: modules, lessons, task checks and the cheat sheet |
 | `linux.js` | The course page, the lesson screen and the home-page banner |
+| `accounts.js` | Sign up, sign in, password reset and account sync with Supabase (public site only) |
 | `progress.js`, `sync.js` | Solved cases, best scores, achievements and finished lessons; progress codes, sync links and Claude account sync |
 | `achieve.js` | Achievement rules, unlock toasts and the achievements grid |
 | `certs.js` | Certificate rules, the certificate drawing, and the PNG and PDF downloads |
