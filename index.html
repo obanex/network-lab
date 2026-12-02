@@ -915,6 +915,67 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .acct-link { background: none; border: 0; padding: 0; color: var(--brand); font: 600 14px var(--f-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; justify-self: start; }
 .acct-card > .acct-link { margin-top: 10px; }
 .acct-card .sync-cloud { margin-top: 12px; }
+/* ── Welcome page ─────────────────────────────────────────────────────────── */
+.wl { padding-bottom: 56px; }
+.wl-hero { padding-block: 48px 36px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px 56px; align-items: center; }
+.wl-intro { container-type: inline-size; min-width: 0; }
+.wl-intro h1 { font-size: min(78px, 10.8cqi); margin: 14px 0 18px; }
+.wl-intro h1 .flap { gap: .06em; }
+.wl-intro h1 .flap i { width: .86em; height: 1.18em; }
+.wl-tag { font: 900 clamp(30px, 3.4vw, 46px)/.95 var(--f-display); text-transform: uppercase; color: var(--brand); margin-bottom: 14px; }
+.wl-intro .lede { font-size: clamp(17px, 1.6vw, 20px); line-height: 1.5; max-width: 40ch; }
+.wl-intro .lede b { color: var(--ink); font-weight: 600; }
+.wl-note { margin-top: 14px; font-size: 14px; color: var(--ink-3); max-width: 46ch; }
+.wl-note b { color: var(--ink-2); font-weight: 600; }
+.wl-note .acct-link { font-size: 14px; }
+.wl-demo { display: grid; gap: 12px; min-width: 0; }
+.wl-ticket { padding: 16px 18px 16px 20px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--acc); box-shadow: var(--shadow); }
+.wl-ticket-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; font: 500 12px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.wl-ticket b { display: block; font-size: 18px; }
+.wl-ticket p { color: var(--ink-2); margin-top: 4px; }
+.wl-demo .sample pre { white-space: pre; tab-size: 8; }
+.wl-check { list-style: none; margin: 0; padding: 12px 16px; display: grid; gap: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+.wl-check li { display: flex; gap: 10px; align-items: baseline; }
+.wl-check li::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--line-2); transform: translateY(1px); }
+.wl-sec { padding-block: 40px 8px; border-top: 1px solid var(--line); margin-top: 20px; }
+.wl-head { display: grid; gap: 6px; margin-bottom: 22px; }
+.wl-head > p:not(.kick) { color: var(--ink-2); max-width: 64ch; }
+.wl-h { font: 900 clamp(34px, 4vw, 52px)/.95 var(--f-display); text-transform: uppercase; }
+.wl-feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.wl-feat { padding: 20px 22px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 8px; align-content: start; }
+.wl-tagline { font: 600 12px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--acc); }
+.wl-feat h3 { font-size: 18px; }
+.wl-feat p { color: var(--ink-2); font-size: 15px; }
+.wl-feat code { font: 500 .92em var(--f-mono); background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+.wl-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.wl-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 24px 20px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); overflow: hidden; min-width: 0; }
+.wl-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 8px; background: var(--acc); }
+.wl-card:hover { border-color: var(--acc); }
+.wl-card h3 { font: 900 clamp(34px, 3vw, 46px)/.9 var(--f-display); text-transform: uppercase; color: var(--acc); }
+.wl-card > p { color: var(--ink-2); font-size: 15px; }
+.wl-first { display: grid; gap: 2px; padding: 10px 12px; border-radius: 8px; background: var(--panel-2); font-weight: 600; font-size: 14.5px; }
+.wl-first span { font: 500 11.5px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.wl-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); font: 500 12.5px var(--f-mono); color: var(--ink-3); }
+.wl-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.wl-card-foot .btn { font-family: var(--f-body); }
+.wl-badge { white-space: nowrap; padding: 3px 9px; border-radius: 99px; background: color-mix(in srgb, var(--acc) 14%, var(--panel)); color: var(--acc); font: 600 11.5px var(--f-mono); letter-spacing: .04em; text-transform: uppercase; }
+.wl-lx { border-color: color-mix(in srgb, var(--acc) 45%, var(--line)); }
+.wl-all { margin-top: 18px; color: var(--ink-2); }
+.wl-all a { color: var(--brand); font-weight: 600; text-underline-offset: 3px; }
+.wl-how ol { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; counter-reset: s; }
+.wl-how li { counter-increment: s; padding: 18px 20px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); color: var(--ink-2); font-size: 15px; }
+.wl-how li::before { content: counter(s, decimal-leading-zero); display: block; margin-bottom: 10px; font: 900 34px/1 var(--f-display); color: var(--brand); }
+.wl-how li b { display: block; color: var(--ink); margin-bottom: 4px; }
+.wl-band { margin-top: 44px; padding: 30px 32px; border-radius: 16px; background: var(--flap); color: var(--flap-ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; }
+.wl-band h2 { font: 900 clamp(30px, 3.4vw, 46px)/.95 var(--f-display); text-transform: uppercase; }
+.wl-band p { margin-top: 6px; font: 500 13px var(--f-mono); color: color-mix(in srgb, var(--flap-ink) 70%, transparent); }
+.wl-band .hero-cta { margin-top: 0; }
+.wl-band .hero-cta .btn { --acc: var(--flap-ink); --acc-ink: var(--flap); }
+.wl-band .btn.ghost { color: var(--flap-ink); border-color: color-mix(in srgb, var(--flap-ink) 40%, transparent); }
+.wl-band .btn.ghost:hover { background: #ffffff14; }
+@media (max-width: 1180px) { .wl-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wl-how ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .wl-hero { grid-template-columns: minmax(0, 1fr); padding-top: 32px; } .wl-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wl-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .wl-feats, .wl-pick, .wl-how ol { grid-template-columns: minmax(0, 1fr); } .wl-band { padding: 24px 20px; } .wl-hero .hero-cta .btn, .wl-band .hero-cta .btn { flex: 1 1 auto; } .wl-demo .sample pre { font-size: 12px; } }
 </style>
 
 <header class="bar">
@@ -934,7 +995,10 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 </header>
 
 <main>
-  <!-- HOME -->
+  <!-- WELCOME (new visitors) -->
+  <section class="view" id="v-welcome" hidden><div id="welcome-root"></div></section>
+
+  <!-- HOME (the incident board) -->
   <section class="view" id="v-home">
     <div class="wrap">
       <div class="hero">
@@ -1111,6 +1175,8 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
     </div>
     <nav class="foot-col" aria-label="Tracks"><h2>Tracks</h2><ul id="foot-tracks"></ul></nav>
     <nav class="foot-col" aria-label="Learn"><h2>Learn</h2><ul>
+      <li><a href="#welcome"><span class="t">What is Ops Lab?</span></a></li>
+      <li><a href="#board"><span class="t">The incident board</span></a></li>
       <li><a href="#linux"><span class="t">Learn Linux from zero</span></a></li>
       <li><a href="#certificates"><span class="t">Certificates</span></a></li>
       <li><a href="#network-guide"><span class="t">Field guides</span></a></li>
@@ -1146,6 +1212,7 @@ node   3005  app  4w  REG  26414048870  /var/log/app/debug.log <span class="r">(
 <script src="linux-lessons.js"></script>
 <script src="linux.js"></script>
 <script src="certs.js"></script>
+<script src="welcome.js"></script>
 <script src="shell.js"></script>
 <script src="sync.js"></script>
 <script src="accounts.js"></script>

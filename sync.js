@@ -148,7 +148,7 @@ $('#sync-btn')?.addEventListener('click', open);
 function fromHash() {
   const h = location.hash.slice(1); if (!h.startsWith('sync-')) return;
   const got = decode(h.slice(5));
-  try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) { location.hash = 'home'; }
+  try { history.replaceState(null, '', location.pathname + location.search + '#board'); } catch (e) { location.hash = 'board'; }
   window.dispatchEvent(new HashChangeEvent('hashchange'));
   incoming = got; msg = got ? null : ['bad', 'That sync link is damaged: copy it again from the other device.'];
   render(); dlg.hidden = false;

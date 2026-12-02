@@ -64,6 +64,12 @@ such as a no-hint P1, finishing a track, beating a case's time estimate, or fini
 **Works on phones.** On touch screens the terminal gets a key row with Tab, arrows and the symbols phone
 keyboards hide (`| / - ~ * > $`), plus Ctrl+C.
 
+**Welcome page.** First-time visitors land on a welcome page that explains what Ops Lab is, shows what a
+case looks like and lets them pick where to start (the Linux course or any of the four tracks). On the website,
+picking a start offers a free account first, with a link to skip it; after signing up they go straight to the case
+or lesson they picked. Returning learners go to the incident board, which also lives at `#board`; the welcome page
+is always at `#welcome`.
+
 **Accounts.** On the website, learners can create a free account with an email and password (Supabase).
 Their progress (solved cases, stars, achievements, lessons and certificates) is saved to the account and
 merges with whatever is on the device when they sign in, so it follows them to any browser. Each
@@ -103,6 +109,7 @@ Then open <http://localhost:8000>.
 | --- | --- |
 | `index.html` | Layout and styles (four light palettes) |
 | `shell.js` | Routing, home board, track pages, field-guide reader |
+| `welcome.js` | The welcome page for new visitors and its sign-up-then-start flow |
 | `linux-lessons.js` | The Linux course: modules, lessons, task checks and the cheat sheet |
 | `linux.js` | The course page, the lesson screen and the home-page banner |
 | `accounts.js` | Sign up, sign in, password reset and account sync with Supabase (public site only) |

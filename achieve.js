@@ -47,7 +47,7 @@ function check(quiet) {
   if (!fresh.length) return;
   OpsAch.add(...fresh.map(a => a[0]));
   window.dispatchEvent(new CustomEvent('ops-ach', { detail: { source: 'local' } }));
-  if (!quiet) for (const a of fresh) toast(a[1], a[2], { tag: 'ACHIEVED', link: ['#home', 'See achievements'], ms: 7000, onLink: () => setTimeout(() => $('#achievements')?.scrollIntoView({ behavior: 'smooth' }), 120) });
+  if (!quiet) for (const a of fresh) toast(a[1], a[2], { tag: 'ACHIEVED', link: ['#board', 'See achievements'], ms: 7000, onLink: () => setTimeout(() => $('#achievements')?.scrollIntoView({ behavior: 'smooth' }), 120) });
 }
 
 function render() {
@@ -71,5 +71,5 @@ window.addEventListener('ops-linux', e => { check(e.detail?.source !== 'local');
 window.addEventListener('ops-progress', e => { check(e.detail?.source !== 'local'); render(); });
 window.addEventListener('ops-scores', e => { check(e.detail?.source !== 'local'); render(); });
 window.addEventListener('ops-ach', render);
-window.addEventListener('hashchange', () => { if (location.hash === '#home' || !location.hash) render(); });
+window.addEventListener('hashchange', () => { if (location.hash === '#home' || location.hash === '#board' || !location.hash) render(); });
 })();

@@ -152,14 +152,15 @@ function renderLocked(id) {
     <h1>${esc(c.title)}</h1>
     <p>This case is in <b>Level ${lv + 1} · ${LEVELS[lv].name}</b>. Solve ${need} more case${need === 1 ? '' : 's'} to open it.</p>
     ${progressHTML()}
-    <a class="btn" href="#home">Back to the board</a></div>`;
+    <a class="btn" href="#board">Back to the board</a></div>`;
 }
 
 // ── Router ──────────────────────────────────────────────────────────────────
 let last = null;
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
-  let view = 'home', t = null, tab = 'cases', topic = null, caseId = null, lesson = null;
+  // New visitors get the welcome page at the bare address; returning learners get the board. Both have their own address too.
+  let view = !h || h === 'home' ? (OpsWelcome.started() ? 'home' : 'welcome') : h === 'welcome' ? 'welcome' : 'home', t = null, tab = 'cases', topic = null, caseId = null, lesson = null;
   let cert = null;
   if (h === 'linux' || h.startsWith('linux-')) { view = 'linux'; t = 'lnx'; lesson = h.slice(6) || null; }
   else if (h === 'certificates' || h.startsWith('cert-')) { view = 'cert'; cert = h === 'certificates' ? null : h.slice(5); }
@@ -177,6 +178,8 @@ function route() {
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
   const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : view === 'linux' ? lesson : view === 'cert' ? cert : '');
   if (view === 'home') { renderHome(); document.title = 'Ops Lab · Franex Labs'; }
+  if (view === 'welcome') { OpsWelcome.render($('#welcome-root')); document.title = 'Welcome to Ops Lab · Franex Labs'; }
+  if (view === 'case' || (view === 'linux' && lesson)) store.set('ops-welcomed', '1');
   if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
   if (view === 'cert' && key !== last) document.title = `${OpsCertsUI.render($('#cert-root'), cert)} · Ops Lab`;
   if (view === 'linux' && key !== last) document.title = `${OpsLinuxCourse.render($('#linux-root'), lesson)} · Ops Lab`;
@@ -200,7 +203,10 @@ window.addEventListener('ops-progress', e => {
   if (!$('#v-home').hidden) renderHome();
   else if (!$('#v-track').hidden && lastTrack && (lastTrack.tab === 'cases' || lastTrack.tab === 'guide')) renderTrack(lastTrack.t, lastTrack.tab, lastTrack.topic);
   else if (!$('#v-case').hidden && $('.locked-case')) { last = null; route(); }
+  else if (!$('#v-welcome').hidden) route();
 });
+// Signing in or out changes what the welcome page offers, and a signed-in learner at the bare address gets the board.
+window.addEventListener('ops-account', () => { if (!$('#v-welcome').hidden) route(); });
 window.addEventListener('ops-ach', footer);
 // A finished lesson (here or synced from another device) updates the footer, the home banner and the course page.
 window.addEventListener('ops-linux', e => {
@@ -221,7 +227,7 @@ function toast(title, body, o = {}) { toastQ.push({ title, body, ...o }); if ($(
 function nextToast() {
   const el = $('#toast'), t = toastQ.shift(); clearTimeout(nextToast.t);
   if (!t) { el.hidden = true; return; }
-  const link = t.link || ['#home', 'See the board'];
+  const link = t.link || ['#board', 'See the board'];
   el.innerHTML = `${flap(t.tag || 'UNLOCKED', 'ok')}<div><b>${esc(t.title)}</b><span>${esc(t.body)}</span></div><a class="btn sm" href="${link[0]}">${esc(link[1])}</a><button type="button" class="t-x" aria-label="Dismiss">×</button>`;
   el.hidden = false;
   el.querySelector('.t-x').addEventListener('click', nextToast);

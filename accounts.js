@@ -12,7 +12,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 if (typeof window.claude?.use === 'function') return; // inside Claude: Claude account sync handles it
 
-const st = { client: null, user: null, state: 'loading', mode: 'signin', msg: null, busy: false, recovery: false, lastSync: null, remoteSig: null, pushing: false, again: false };
+const st = { client: null, user: null, state: 'loading', mode: 'signin', msg: null, busy: false, recovery: false, lastSync: null, remoteSig: null, pushing: false, again: false, then: null, skip: null, intro: null };
 
 // ── Progress <-> account ────────────────────────────────────────────────────
 const snapshot = () => ({ v: 1, solved: [...OpsProgress.get()].sort(), scores: OpsScores.get(), ach: [...OpsAch.get()].sort(), linux: [...OpsLinux.get()].sort(), certs: OpsCerts.get() });
@@ -91,7 +91,7 @@ function render() {
   } else {
     const up = st.mode === 'signup', forgot = st.mode === 'forgot';
     body = `${forgot ? '' : `<div class="acct-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!up}" data-mode="signin">Sign in</button><button type="button" role="tab" aria-selected="${up}" data-mode="signup">Create account</button></div>`}
-      <p class="sync-sub">${forgot ? 'We’ll email you a link to choose a new password.' : up ? 'Save your progress to an account so it follows you to any device. Free.' : 'Welcome back. Your progress will merge with what’s on this device.'}</p>
+      <p class="sync-sub">${forgot ? 'We’ll email you a link to choose a new password.' : up ? esc(st.intro || 'Save your progress to an account so it follows you to any device. Free.') : 'Welcome back. Your progress will merge with what’s on this device.'}</p>
       <form class="acct-form" data-f="${st.mode}">
         <label for="acct-email">Email</label><input id="acct-email" type="email" autocomplete="email" required spellcheck="false" value="${esc(st.email || '')}">
         ${forgot ? '' : `<label for="acct-pw">Password</label><input id="acct-pw" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="${up ? 8 : 1}" required>${up ? '<span class="acct-hint">At least 8 characters.</span>' : ''}`}
@@ -99,6 +99,7 @@ function render() {
       </form>${msgHTML()}
       ${forgot ? '<button type="button" class="acct-link" data-mode="signin">← Back to sign in</button>' : up ? '' : '<button type="button" class="acct-link" data-mode="forgot">Forgot your password?</button>'}`;
   }
+  if (st.then && st.skip && !st.user && !st.recovery) body += `<button type="button" class="acct-link acct-skip" data-a="skip">${esc(st.skip || 'Continue without an account')} →</button>`;
   dlg.innerHTML = `<div class="sync-card acct-card"><button type="button" class="sync-x" data-a="close" aria-label="Close">×</button>
     <p class="kick">Ops Lab account</p><h2 id="acct-title">${st.recovery ? 'New password' : st.user ? 'Your account' : st.mode === 'signup' ? 'Create an account' : st.mode === 'forgot' ? 'Reset password' : 'Sign in'}</h2>${body}</div>`;
 }
@@ -139,12 +140,14 @@ dlg.addEventListener('click', async e => {
   const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) { st.mode = m; st.msg = null; render(); $('#acct-email', dlg)?.focus(); return; }
   const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
   if (a === 'close') close();
+  if (a === 'skip') { const f = st.then; st.then = null; close(); f?.(); }
   if (a === 'sync') syncNow();
   if (a === 'signout') { await st.client.auth.signOut(); st.msg = ['ok', 'Signed out. Your progress is still on this device.']; render(); }
 });
 let lastFocus = null;
-function open(mode) { lastFocus = document.activeElement; if (mode) st.mode = mode; st.msg = null; render(); dlg.hidden = false; ($('#acct-email', dlg) || $('.sync-x', dlg)).focus(); }
-function close() { dlg.hidden = true; st.msg = null; lastFocus?.focus?.(); }
+// open(mode, { then, skip }): `then` runs once the visitor is signed in (or picks the skip link, labelled `skip`).
+function open(mode, o = {}) { lastFocus = document.activeElement; if (mode) st.mode = mode; st.then = o.then || null; st.skip = o.skip || null; st.intro = o.intro || null; st.msg = null; render(); dlg.hidden = false; ($('#acct-email', dlg) || $('.sync-x', dlg)).focus(); }
+function close() { dlg.hidden = true; st.msg = null; st.then = null; lastFocus?.focus?.(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) close(); });
 $('#acct-btn')?.addEventListener('click', () => open());
 
@@ -156,6 +159,8 @@ function start() {
     st.user = session?.user || null;
     if (event === 'PASSWORD_RECOVERY') { st.recovery = true; open(); }
     if (event === 'SIGNED_OUT') { st.remoteSig = null; st.lastSync = null; }
+    // Signed in from a "start here" button: close the dialog and carry on to where they were going.
+    if (st.user && st.user.id !== was && st.then && !st.recovery) { const f = st.then; st.then = null; dlg.hidden = true; st.msg = null; try { f(); } catch (e) { /* ignore */ } }
     setState(st.user ? (st.state === 'error' ? 'error' : 'on') : 'out');
     // Sync when a session appears (sign-in, or a session restored on page load).
     if (st.user && st.user.id !== was) setTimeout(() => { syncNow(); if (!dlg.hidden && !st.recovery) setTimeout(close, 900); }, 0);
