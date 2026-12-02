@@ -54,7 +54,8 @@ function render() {
   const grid = $('#ach-grid'); if (!grid) return;
   const c = ctx(), have = OpsAch.get();
   $('#ach-count').textContent = `${have.size} of ${LIST.length} earned · ${OpsScores.totalStars()} of ${CASES.length * 3} stars`;
-  grid.innerHTML = LIST.map(([id, name, how, glyph, colour, , prog]) => {
+  // Earned badges first, so the short list on the board shows what you have.
+  grid.innerHTML = [...LIST].sort((x, y) => have.has(y[0]) - have.has(x[0])).map(([id, name, how, glyph, colour, , prog]) => {
     const got = have.has(id);
     return `<li class="ach-b${got ? ' got' : ''}" data-c="${colour}"><span class="ach-ico" aria-hidden="true">${esc(glyph)}</span><span class="ach-t"><b>${esc(name)}</b><span>${esc(how)}</span></span><span class="ach-s">${got ? 'Earned' : prog ? esc(prog(c)) : 'Locked'}</span></li>`;
   }).join('');

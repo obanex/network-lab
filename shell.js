@@ -23,9 +23,9 @@ const lock = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="
 
 const starsOf = id => { const s = OpsScores.get()[id]; return s ? `<span class="stars s${s.stars}" role="img" aria-label="Best: ${s.stars} of 3 stars">${'★'.repeat(s.stars)}${'☆'.repeat(3 - s.stars)}</span>` : ''; };
 // ── Board rows and levels ───────────────────────────────────────────────────
-function row(c, done, open) {
+function row(c, done, open, plain) {
   if (!open) return `<div class="row locked" data-track="${c.track}" aria-disabled="true"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${INFO[c.track].name} · ${c.level}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${lock}</span></div>`;
-  return `<a class="row" data-track="${c.track}" href="#case-${c.id}"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${esc(c.summary)}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${done.has(c.id) ? flap('SOLVED', 'ok') + starsOf(c.id) : flap('OPEN', 'acc')}</span></a>`;
+  return `<a class="row" data-track="${c.track}" href="#case-${c.id}"><span class="no">${c.no}</span><span class="t"><b>${esc(c.title)}</b><span>${esc(c.summary)}</span></span><span class="host">${c.host}</span><span class="sev sev-${c.sev}">${c.sev}</span><span class="st">${plain ? (done.has(c.id) ? '<span class="hb-st ok">Solved</span>' + starsOf(c.id) : '<span class="hb-st">Open</span>') : done.has(c.id) ? flap('SOLVED', 'ok') + starsOf(c.id) : flap('OPEN', 'acc')}</span></a>`;
 }
 // Groups cases by level. Locked levels collapse to one line unless `expandLocked` is set.
 function levelBoard(filter, expandLocked) {
@@ -49,27 +49,56 @@ function progressHTML() {
 }
 
 // ── Home ────────────────────────────────────────────────────────────────────
+// Open levels list their cases; the locked ones fold into one line so the board stays short.
+function homeBoard() {
+  const done = solved(), open = OpsCases.unlockedLevels();
+  const lv = LEVELS.slice(0, open).map((l, i) => {
+    const cs = l.ids.map(id => CASES.find(c => c.id === id)).filter(Boolean), n = l.ids.filter(id => done.has(id)).length;
+    return `<section class="hb-lvl" aria-label="Level ${i + 1}"><header><span class="hb-lvn">Level ${i + 1}</span><b>${esc(l.name)}</b><span class="hb-lvs">${n === l.ids.length ? 'All solved' : `${n} of ${l.ids.length} solved`}</span></header><div class="rows">${cs.map(c => row(c, done, true, true)).join('')}</div></section>`;
+  }).join('');
+  if (open >= LEVELS.length) return lv;
+  const need = 5 * open - done.size;
+  return lv + `<div class="hb-locked">${lock}<p><b>${LEVELS.length - open} more level${LEVELS.length - open === 1 ? '' : 's'} to unlock</b><span>Solve ${need} more case${need === 1 ? '' : 's'} to open Level ${open + 1} · ${esc(LEVELS[open].name)}</span></p>
+    <ol class="hb-chips">${LEVELS.slice(open).map((l, j) => `<li>${open + j + 1} · ${esc(l.name)}</li>`).join('')}</ol></div>`;
+}
+const TRACK_ICON = {
+  it: '<path d="M4 6h16v10H4z"/><path d="M9 20h6M12 16v4"/>',
+  sys: '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
+  net: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>',
+  sec: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+};
+const icon = t => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRACK_ICON[t]}</svg>`;
 function renderHome() {
-  const done = solved();
-  $('#board-rows').innerHTML = levelBoard(null, false);
+  const done = solved(), open = OpsCases.unlockedLevels(), lessons = OpsLinuxCourse.count();
+  const fresh = !done.size && !lessons;
+  $('#hb-eye').textContent = fresh ? 'Night shift · you are on call' : `Level ${open} of ${LEVELS.length} · ${LEVELS[open - 1].name}`;
+  $('#hb-h1').textContent = fresh ? 'Your first shift starts now.' : done.size === CASES.length ? 'Every ticket closed.' : 'Welcome back.';
+  $('#hb-lede').textContent = fresh ? `${LEVELS[0].ids.length} beginner incidents are waiting. Pick one, open the terminal and find the cause.`
+    : done.size === CASES.length ? 'You have solved every case. Go back for three stars, or finish the Linux course.'
+    : `You have solved ${done.size} of ${CASES.length} cases${lessons ? ` and ${lessons} Linux lesson${lessons === 1 ? '' : 's'}` : ''}. Your next ticket is ready.`;
+  $('#board-rows').innerHTML = homeBoard();
   $('#board-count').textContent = `${CASES.length} incidents · ${done.size} solved`;
   $('#hero-progress').innerHTML = progressHTML();
-  const guides = Object.values(OpsGuides).reduce((n, g) => n + g.length, 0);
-  $('#hero-stats').innerHTML = `<span><b>${CASES.length}</b> cases in ${LEVELS.length} levels</span><span><b>${OpsLinuxCourse.LESSONS.length}</b> Linux lessons</span><span><b>${guides}</b> field guides</span><span><b>${DEVICES.length}</b> devices</span><span><b>4</b> workbenches</span>`;
+  $('#hero-stats').innerHTML = [[done.size, 'cases solved'], [OpsScores.totalStars(), 'stars'], [lessons, 'Linux lessons'], [Object.keys(OpsCerts.get()).length, 'certificates']]
+    .map(([n, l]) => `<div><dt>${l}</dt><dd>${n}</dd></div>`).join('');
   const next = LEVELS.flatMap(l => l.ids).find(id => !done.has(id) && OpsCases.isUnlocked(id)) || LEVELS[0].ids[0];
-  $('#hero-start').href = '#case-' + next;
-  $('#hero-start').textContent = done.size ? 'Take the next ticket' : 'Take the first ticket';
+  const c = CASES.find(x => x.id === next), lvi = OpsCases.levelOf(next);
+  const nx = $('#hero-start');
+  nx.href = '#case-' + next; nx.dataset.track = c.track;
+  nx.innerHTML = `<span class="hb-next-k">${done.size ? 'Next ticket' : 'Your first ticket'}</span>
+    <span class="hb-next-meta"><span class="hb-ico">${icon(c.track)}</span><span>${INFO[c.track].name}</span><span>${esc(c.no)}</span><span class="sev sev-${c.sev}">${c.sev}</span></span>
+    <b class="hb-next-t">${esc(c.title)}</b><span class="hb-next-s">${esc(c.summary)}</span>
+    <span class="hb-next-f"><span>${esc(c.host)} · Level ${lvi + 1}</span><span class="btn">Open the ticket <span aria-hidden="true">→</span></span></span>`;
   OpsLinuxCourse.promo($('#lx-promo'));
   OpsCertsUI.renderHome();
   $('#track-cards').innerHTML = ['it', 'sys', 'net', 'sec'].map(t => {
     const cs = CASES.filter(c => c.track === t), n = cs.filter(c => done.has(c.id)).length;
-    return `<a class="track-card" data-track="${t}" href="#${SLUG[t]}">
-      <h3>${INFO[t].name}</h3><p>${esc(INFO[t].blurb)}</p>
-      <ul>${INFO[t].bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>
-      <div class="meter"><span>${cs.length} cases · ${OpsGuides[t].length} guides</span><span class="bar-p" aria-hidden="true"><i style="width:${cs.length ? n / cs.length * 100 : 0}%"></i></span><span>${n}/${cs.length}</span></div></a>`;
+    return `<a class="hb-track" data-track="${t}" href="#${SLUG[t]}"><span class="hb-ico">${icon(t)}</span><h3>${INFO[t].name}</h3><p>${esc(INFO[t].blurb)}</p>
+      <span class="hb-track-f"><span class="bar-p" aria-hidden="true"><i style="width:${cs.length ? n / cs.length * 100 : 0}%"></i></span><span>${n}/${cs.length}</span></span></a>`;
   }).join('');
   footer();
 }
+$('#ach-more')?.addEventListener('click', e => { const g = $('#ach-grid'), on = g.classList.toggle('all'); e.currentTarget.setAttribute('aria-expanded', String(on)); e.currentTarget.textContent = on ? 'Show fewer' : 'Show all achievements'; });
 const FOOT_TRACKS = [['it', 'support', 'IT Support'], ['sys', 'sysadmin', 'Sysadmin'], ['net', 'network', 'Network'], ['sec', 'security', 'Security']];
 const footer = () => {
   const done = solved(), per = FOOT_TRACKS.map(([t, slug, name]) => { const all = CASES.filter(c => c.track === t); return { t, slug, name, n: all.filter(c => done.has(c.id)).length, of: all.length }; });
@@ -84,6 +113,7 @@ $('#to-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior
 { const y = $('#foot-year'); if (y) y.textContent = String(Math.max(2026, new Date().getFullYear())); }
 function animateFlap() {
   const el = $('#hero-flap'), word = 'OPS LAB';
+  if (!el) return;
   el.innerHTML = [...word].map(c => `<i${c === ' ' ? ' class="sp"' : ''}>${c === ' ' ? '' : c}</i>`).join('');
   if (reduced) return;
   const tiles = $$('i', el), pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/';

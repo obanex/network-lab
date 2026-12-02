@@ -56,20 +56,20 @@ function toPick() {
   el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
 }
 
-function flapHTML(text, id) {
-  return `<span class="flap"${id ? ` id="${id}"` : ''} aria-hidden="true">${[...text].map(c => `<i${c === ' ' ? ' class="sp"' : ''}>${c === ' ' ? '' : esc(c)}</i>`).join('')}</span>`;
-}
-let animated = false;
-function animate(el) {
-  if (animated || reduced || !el) return; animated = true;
-  const word = 'OPS LAB', pool = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/';
-  [...el.querySelectorAll('i')].forEach((t, i) => {
-    if (word[i] === ' ') return;
-    let n = 0; const stop = 8 + i * 3;
-    const tick = () => { t.textContent = n >= stop ? word[i] : pool[Math.floor(Math.random() * pool.length)]; if (n++ < stop) setTimeout(tick, 55); };
-    tick();
-  });
-}
+const ICON = {
+  term: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9l3 3-3 3M12 15h5"/>',
+  book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+  guide: '<path d="M12 3v18"/><path d="M12 5h6l2 2.5L18 10h-6M12 12H6l-2 2.5L6 17h6"/>',
+  hw: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M10 12h.01M14 11v2M17 11v2"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  cert: '<circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21l4.5-2.5 4.5 2.5-1.5-7.5"/>',
+  it: '<path d="M4 6h16v10H4z"/><path d="M9 20h6M12 16v4"/>',
+  sys: '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
+  net: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>',
+  sec: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  lnx: '<path d="M5 7l4 4-4 4M11 17h8"/>',
+};
+const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
 function render(root) {
   const a = offersAccounts(), user = window.OpsAccount?.user || null;
@@ -78,100 +78,93 @@ function render(root) {
   const demo = CASES.find(c => c.id === 'disk-full') || CASES[0];
   const first = firstFor(demo.track);
   const lx = firstLesson();
+  const arrow = '<span aria-hidden="true">→</span>';
 
   let cta, note;
   if (user) {
-    cta = `<a class="btn" href="#board">Go to the incident board</a><button type="button" class="btn ghost" data-w="pick">Pick where to start</button>`;
-    note = `<p class="wl-note">Signed in as <b>${esc(user.email || 'your account')}</b>. Your progress is saved to your account.</p>`;
+    cta = `<a class="btn" href="#board">Go to the incident board ${arrow}</a><button type="button" class="btn ghost" data-w="pick">Pick where to start</button>`;
+    note = `Signed in as <b>${esc(user.email || 'your account')}</b>. Your progress is saved to your account.`;
   } else if (a) {
     cta = `<button type="button" class="btn" data-w="signup">Create a free account</button><button type="button" class="btn ghost" data-start="${first.dest}" data-direct>Try a case first</button>`;
-    note = `<p class="wl-note">Free. Your progress saves to your account and follows you to any device. Already have one? <button type="button" class="acct-link" data-w="signin">Sign in</button></p>`;
+    note = `Already have an account? <button type="button" class="acct-link" data-w="signin">Sign in</button>`;
   } else {
-    cta = `<button type="button" class="btn" data-start="${first.dest}">Take the first ticket</button><button type="button" class="btn ghost" data-start="${lx.dest}">Learn Linux from zero</button>`;
-    note = `<p class="wl-note">Free, nothing to install, no sign-up needed: your progress saves as you go.</p>`;
+    cta = `<button type="button" class="btn" data-start="${first.dest}">Take the first ticket ${arrow}</button><button type="button" class="btn ghost" data-start="${lx.dest}">Learn Linux from zero</button>`;
+    note = 'No sign-up needed: your progress saves as you go.';
   }
 
   const feats = [
-    ['sys', `${CASES.length} cases`, 'Real incidents, simulated machines', 'Each case is a pretend server with a working terminal. Read the ticket, investigate, fix the cause. Nothing to install and nothing you can break.'],
-    ['lnx', `${nLessons} lessons`, 'Learn Linux from zero', `${nMods} short modules, from your very first <code>ls</code> to shell scripts that automate the boring parts. Practise every command as you learn it.`],
-    ['it', 'Step by step', 'A guide when you’re stuck', 'Every case has a walkthrough that explains each command before you run it. Follow it, or switch it off and solve the case on your own.'],
-    ['net', `${guides} field guides`, 'Hardware you can take apart', 'Switches, routers, servers and cables drawn panel by panel, plus workbenches where you wire up a network and watch the packets move.'],
-    ['sec', `${LEVELS.length} levels`, 'Stars, levels and achievements', 'Solve without hints for three stars. Five cases open the next level, from First shift all the way to Incident lead.'],
-    ['brand', `${nCert} certificates`, 'Certificates with your name on them', 'Finish a track or the Linux course and download a certificate as a PDF or an image. Do everything for the Ops Lab certificate.'],
+    ['term', 'sys', 'Real incidents, simulated machines', `${CASES.length} cases, each a pretend server with a working terminal. Nothing to install, nothing you can break.`],
+    ['book', 'lnx', 'Learn Linux from zero', `${nLessons} short lessons in ${nMods} modules, from your first <code>ls</code> to scripts that automate the boring parts.`],
+    ['guide', 'it', 'A guide when you’re stuck', 'Every case has a step-by-step walkthrough. Follow it, or switch it off and solve it yourself.'],
+    ['hw', 'net', 'Hardware you can take apart', `Devices drawn panel by panel, ${guides} field guides, and workbenches where you wire up a network.`],
+    ['star', 'sec', 'Stars, levels and badges', `Solve without hints for three stars. Every five cases open a new level, ${LEVELS.length} in all.`],
+    ['cert', 'brand', 'Certificates with your name', `Finish a track or the Linux course and download one of ${nCert} certificates as a PDF.`],
   ];
-  const tracks = ['it', 'sys', 'net', 'sec'].map(t => {
-    const f = firstFor(t), all = CASES.filter(c => c.track === t), n = all.filter(c => OpsCases.solved().includes(c.id)).length;
-    return `<article class="wl-card" data-track="${t}">
-      <h3>${NAME[t]}</h3><p>${esc(PICK[t])}</p>
-      <p class="wl-first"><span>${f.next ? 'Next up' : 'First case'}</span>${esc(f.title)}</p>
-      <div class="wl-card-foot"><span>${all.length} cases${n ? ` · ${n} solved` : ''}</span><button type="button" class="btn sm" data-start="${f.dest}" data-title="${esc(f.title)}" aria-label="Start here: ${NAME[t]}">Start here</button></div>
+  const card = (t, name, text, f, label, extra = '') => `<article class="wl-card${extra}" data-track="${t}">
+      <div class="wl-card-top"><span class="wl-ico">${svg(t)}</span>${extra ? '<span class="wl-badge">New? Start here</span>' : ''}</div>
+      <h3>${name}</h3><p>${esc(text)}</p>
+      <p class="wl-first"><span>${f.next ? 'Next up' : label}</span>${esc(f.title)}</p>
+      <button type="button" class="wl-go" data-start="${f.dest}" data-title="${esc(f.title)}" aria-label="Start here: ${name}">Start here ${arrow}</button>
     </article>`;
-  }).join('');
-  const lxDone = OpsLinux.get().size;
+  const tracks = ['it', 'sys', 'net', 'sec'].map(t => card(t, NAME[t], PICK[t], firstFor(t), 'First case')).join('');
 
-  root.innerHTML = `<div class="wrap wl">
-    <div class="wl-hero">
+  root.innerHTML = `<div class="wrap pg wl">
+    <header class="wl-hero">
       <div class="wl-intro">
-        <p class="kick">Welcome · free IT training in your browser</p>
-        <h1>${flapHTML('OPS LAB', 'wl-flap')}<span class="vh">Ops Lab</span></h1>
-        <p class="wl-tag">Learn IT by fixing it.</p>
-        <p class="lede">Ops Lab teaches <b>IT support</b>, <b>Linux</b>, <b>networking</b> and <b>security</b> the way the job actually works: a ticket comes in, you open a terminal on the broken machine, find the cause and fix it properly.</p>
-        <div class="hero-cta">${cta}</div>
-        ${note}
-        <p class="stats-strip"><span><b>${CASES.length}</b> cases</span><span><b>${nLessons}</b> Linux lessons</span><span><b>${guides}</b> field guides</span><span><b>${nCert}</b> certificates</span><span><b>0</b> installs</span></p>
+        <p class="wl-pill"><i aria-hidden="true"></i>Free · runs in your browser · nothing to install</p>
+        <h1 class="pg-h1">Learn IT by fixing <em>real incidents.</em></h1>
+        <p class="pg-lede">Ops Lab teaches IT support, Linux, networking and security the way the job actually works: a ticket comes in, you open a terminal on the broken machine, find the cause and fix it.</p>
+        <div class="pg-cta">${cta}</div>
+        <p class="wl-note">${note}</p>
       </div>
-      <div class="wl-demo" aria-label="What a case looks like">
-        <div class="wl-ticket" data-track="${demo.track}">
-          <div class="wl-ticket-top"><span>${esc(demo.no)}</span><span>${esc(demo.host)}</span><span class="sev sev-${esc(demo.sev)}">${esc(demo.sev)}</span></div>
-          <b>${esc(demo.title)}</b><p>${esc(demo.summary)}</p>
-        </div>
-        <div class="sample"><pre><span class="p">admin@${esc(demo.host)}:~$</span> df -h /
-<span class="d">Filesystem      Size  Used Avail Use% Mounted on</span>
-/dev/sda1        40G   40G     0 <span class="r">100%</span> /
+      <figure class="wl-console" aria-label="What a case looks like">
+        <div class="wl-win"><span class="wl-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(demo.host)} · ${esc(demo.no)}</span></div>
+        <div class="wl-ticket"><span class="wl-ticket-k"><span class="sev sev-${esc(demo.sev)}">${esc(demo.sev)}</span>${esc(NAME[demo.track])} · Level 1</span><b>${esc(demo.title)}</b><span>${esc(demo.summary)}</span></div>
+        <pre class="wl-term"><span class="p">admin@${esc(demo.host)}:~$</span> df -h /
+<span class="d">Filesystem      Size  Used Avail Use%</span>
+/dev/sda1        40G   40G     0 <span class="r">100%</span>
 <span class="p">admin@${esc(demo.host)}:~$</span> sudo du -sh /var/log/* | sort -h | tail -1
 25G	/var/log/app
-<span class="p">admin@${esc(demo.host)}:~$</span> <span class="n"># found it. now fix it properly…</span></pre></div>
-        <ul class="wl-check" aria-label="Case checklist">
-          ${demo.objectives.map(o => `<li>${esc(String(o.text).replace(/<[^>]+>/g, ''))}</li>`).join('')}
-        </ul>
-      </div>
-    </div>
+<span class="p">admin@${esc(demo.host)}:~$</span> <span class="c">▍</span></pre>
+        <ul class="wl-check" aria-label="Checklist">${demo.objectives.map(o => `<li>${esc(String(o.text).replace(/<[^>]+>/g, ''))}</li>`).join('')}</ul>
+      </figure>
+    </header>
 
-    <section class="wl-sec" aria-labelledby="wl-what-h">
-      <div class="wl-head"><p class="kick">What you’ll do here</p><h2 id="wl-what-h" class="wl-h">Hands on, from day one</h2></div>
-      <div class="wl-feats">${feats.map(([t, tag, h, p]) => `<div class="wl-feat"${t === 'brand' ? '' : ` data-track="${t}"`}><span class="wl-tagline">${tag}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+    <dl class="wl-stats">
+      <div><dt>cases</dt><dd>${CASES.length}</dd></div><div><dt>Linux lessons</dt><dd>${nLessons}</dd></div><div><dt>field guides</dt><dd>${guides}</dd></div><div><dt>certificates</dt><dd>${nCert}</dd></div>
+    </dl>
+
+    <section class="pg-sec" aria-labelledby="wl-what-h">
+      <div class="pg-head"><p class="pg-eye">What you’ll do</p><h2 class="pg-h2" id="wl-what-h">Hands on from the first minute</h2></div>
+      <div class="wl-feats">${feats.map(([ic, t, h, p]) => `<div class="wl-feat"${t === 'brand' ? '' : ` data-track="${t}"`}><span class="wl-ico">${svg(ic)}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
     </section>
 
-    <section class="wl-sec" id="wl-pick" aria-labelledby="wl-pick-h">
-      <div class="wl-head"><p class="kick">${user ? 'You’re signed in' : 'Choose a track'}</p><h2 id="wl-pick-h" class="wl-h">Pick where to start</h2>
-        <p>Every track starts at Level 1 and gets harder as you go. You can switch tracks any time${a && !user ? ', and your account keeps all of it in one place' : ''}.</p></div>
+    <section class="pg-sec" id="wl-pick" aria-labelledby="wl-pick-h">
+      <div class="pg-head"><p class="pg-eye">${user ? 'You’re signed in' : 'Choose a track'}</p><h2 class="pg-h2" id="wl-pick-h">Pick where to start</h2>
+        <p class="pg-sub">Every track starts at Level 1 and gets harder as you go. Switch any time.</p></div>
       <div class="wl-pick">
-        <article class="wl-card wl-lx" data-track="lnx">
-          <div class="wl-card-top"><h3>Linux</h3><span class="wl-badge">New? Start here</span></div><p>Never used a terminal? This course starts from zero and gets you ready for the cases. Most lessons take under five minutes.</p>
-          <p class="wl-first"><span>${lx.next ? 'Next up' : 'First lesson'}</span>${esc(lx.title)}</p>
-          <div class="wl-card-foot"><span>${nLessons} lessons${lxDone ? ` · ${lxDone} done` : ''}</span><button type="button" class="btn sm" data-start="${lx.dest}" data-title="${esc(lx.title)}" aria-label="Start here: Linux course">Start here</button></div>
-        </article>
+        ${card('lnx', 'Linux', 'Never used a terminal? Start from zero. Most lessons take under five minutes.', lx, 'First lesson', ' wl-lx')}
         ${tracks}
       </div>
-      <p class="wl-all">Want to see everything first? <a href="#board">Browse all ${CASES.length} cases on the incident board →</a></p>
+      <p class="wl-all"><a href="#board">Or browse all ${CASES.length} cases on the incident board ${arrow}</a></p>
     </section>
 
-    <section class="wl-sec wl-how" aria-labelledby="wl-how-h">
-      <div class="wl-head"><p class="kick">How it works</p><h2 id="wl-how-h" class="wl-h">Four steps to your first fix</h2></div>
-      <ol>
-        <li>${a ? '<b>Create your free account.</b> An email and a password. Everything you solve is saved to it, on any device.' : '<b>Open a case.</b> No sign-up and nothing to install. Your progress saves as you go.'}</li>
-        <li><b>Pick a track.</b> Start with Linux if the terminal is new to you, or jump straight into a case.</li>
-        <li><b>Work the ticket.</b> Investigate in the terminal and fix the real cause. The checklist watches the machine, so only a working fix counts.</li>
-        <li><b>Level up.</b> Read the debrief, earn stars, open new levels and collect your certificates.</li>
+    <section class="pg-sec" aria-labelledby="wl-how-h">
+      <div class="pg-head"><p class="pg-eye">How it works</p><h2 class="pg-h2" id="wl-how-h">Four steps to your first fix</h2></div>
+      <ol class="wl-steps">
+        <li>${a ? '<b>Create a free account</b><span>An email and a password. Your progress follows you to any device.</span>' : '<b>Open a case</b><span>No sign-up and nothing to install. Progress saves as you go.</span>'}</li>
+        <li><b>Pick a track</b><span>Start with Linux if the terminal is new, or jump straight into a case.</span></li>
+        <li><b>Work the ticket</b><span>Investigate in the terminal and fix the real cause. Only a working fix counts.</span></li>
+        <li><b>Level up</b><span>Read the debrief, earn stars, open new levels and collect certificates.</span></li>
       </ol>
     </section>
 
-    <section class="wl-band" aria-labelledby="wl-band-h">
-      <div><h2 id="wl-band-h">Your first ticket is waiting.</h2><p>${esc(demo.title)} · ${esc(NAME[demo.track])} · Level 1</p></div>
-      <div class="hero-cta">${user ? `<button type="button" class="btn" data-start="${first.dest}">Open the ticket</button>` : a ? `<button type="button" class="btn" data-w="signup">Create a free account</button><button type="button" class="btn ghost" data-start="${first.dest}" data-direct>Just open the ticket</button>` : `<button type="button" class="btn" data-start="${first.dest}">Open the ticket</button>`}</div>
+    <section class="wl-final" aria-labelledby="wl-final-h">
+      <h2 class="pg-h2" id="wl-final-h">Your first ticket is waiting.</h2>
+      <p>${esc(demo.title)} · ${esc(NAME[demo.track])} · Level 1</p>
+      <div class="pg-cta">${user ? `<button type="button" class="btn" data-start="${first.dest}">Open the ticket ${arrow}</button>` : a ? `<button type="button" class="btn" data-w="signup">Create a free account</button><button type="button" class="btn ghost" data-start="${first.dest}" data-direct>Just open the ticket</button>` : `<button type="button" class="btn" data-start="${first.dest}">Open the ticket ${arrow}</button>`}</div>
     </section>
   </div>`;
-  animate($('#wl-flap', root));
 }
 
 document.addEventListener('click', e => {
