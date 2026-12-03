@@ -291,7 +291,7 @@ const PALETTES = [
   ['peach', 'Peach', 'Warm peach with a coral header'],
 ];
 const root = document.documentElement;
-const applyPalette = p => { if (!PALETTES.some(x => x[0] === p)) p = 'sky'; if (p !== 'sky') root.dataset.palette = p; else root.removeAttribute('data-palette'); $$('#palettes [data-p], #nav-panel [data-p]').forEach(b => b.setAttribute('aria-checked', String(p === b.dataset.p))); };
+const applyPalette = p => { if (!PALETTES.some(x => x[0] === p)) p = 'sky'; if (p !== 'sky') root.dataset.palette = p; else root.removeAttribute('data-palette'); $$('#palettes [data-p], [data-pf-themes] [data-p]').forEach(b => b.setAttribute('aria-checked', String(p === b.dataset.p))); };
 $('#palettes').innerHTML = `<p class="kick">Theme</p>${PALETTES.map(([id, name, d]) => `<button type="button" role="menuitemradio" data-p="${id}" aria-checked="false"><i class="sw sw-${id}" aria-hidden="true"></i><span><b>${name}</b><small>${d}</small></span></button>`).join('')}`;
 applyPalette(store.get('ops-palette'));
 const menu = $('#palettes'), btn = $('#theme');
@@ -303,21 +303,18 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidd
 // ── Menu panel (tablets and phones): every section, the profile, and the theme colours ──
 const ICON = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const panel = $('#nav-panel'), mbtn = $('#menu-btn');
-const NP = [
-  ['Tracks', [['#support', 'it', 'IT Support'], ['#sysadmin', 'sys', 'Sysadmin'], ['#network', 'net', 'Network'], ['#security', 'sec', 'Security']]],
-  ['Courses', [['#linux', 'lnx', 'Learn Linux'], ['#photo', 'pho', 'Learn Photography']]],
-];
+// The tracks and courses are the swipeable tab row on phones, so the menu holds everything else.
 panel.innerHTML = `<div class="wrap np">
-  ${NP.map(([h, links]) => `<div class="np-g"><h2>${h}</h2><ul>${links.map(([href, t, name]) => `<li><a href="${href}" data-track="${t}" data-np="${t}"><i aria-hidden="true"></i>${name}</a></li>`).join('')}</ul></div>`).join('')}
-  <div class="np-g"><h2>You</h2><ul>
+  <div class="np-g"><ul>
     <li><a href="#profile" data-np="profile">${ICON('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.8 4.4-5.6 7.5-5.6s6.1 1.8 7.5 5.6"/>')}Your profile</a></li>
     <li><a href="#board" data-np="home">${ICON('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>')}Incident board</a></li>
     <li><a href="#certificates" data-np="cert">${ICON('<circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21l4.5-2.5 4.5 2.5-1.5-7.5"/>')}Certificates</a></li>
     <li><button type="button" class="np-link" data-np-act="progress">${ICON('<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>')}Save or move progress</button></li>
   </ul></div>
-  <div class="np-g"><h2>Theme</h2><div class="np-themes" role="radiogroup" aria-label="Theme">${PALETTES.map(([id, name]) => `<button type="button" role="radio" data-p="${id}" aria-checked="false"><i class="sw sw-${id}" aria-hidden="true"></i>${name}</button>`).join('')}</div></div>
 </div>`;
-applyPalette(store.get('ops-palette'));
+// The theme picker lives on the Profile page now; it calls this.
+window.OpsShell.palettes = PALETTES;
+window.OpsShell.setPalette = p => { applyPalette(p); store.set('ops-palette', p === 'sky' ? null : p); window.NetLab?.relayout(); };
 const setMenu = open => {
   panel.hidden = !open; mbtn.setAttribute('aria-expanded', String(open)); mbtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   if (!open) return;

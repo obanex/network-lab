@@ -107,6 +107,10 @@ function accountHTML() {
     ${progress}`;
   else if (m === 'claude') cards = `<div class="pf-card"><h3>Saved automatically</h3><p>Your progress and profile are saved to your Claude account, so they follow you to any device where you open Ops Lab.</p></div>${progress}`;
   else cards = `<div class="pf-card"><h3>Accounts unavailable</h3><p>Accounts can’t be reached right now. Everything is still saved on this device.</p></div>${progress}`;
+  // The theme picker moved here from the top bar.
+  const cur = document.documentElement.dataset.palette || 'sky';
+  cards += `<div class="pf-card"><h3>Theme</h3><p>Pick the colours for the whole site. It’s saved on this device.</p>
+    <div class="np-themes" data-pf-themes role="radiogroup" aria-label="Theme">${(window.OpsShell?.palettes || []).map(([id, name]) => `<button type="button" role="radio" data-p="${id}" aria-checked="${id === cur}"><i class="sw sw-${id}" aria-hidden="true"></i>${name}</button>`).join('')}</div></div>`;
   return `<section class="pg-sec" aria-labelledby="pf-acct-h"><div class="pg-head"><p class="pg-eye">Account</p><h2 class="pg-h2" id="pf-acct-h">Account and settings</h2></div><div class="pf-cards">${cards}</div></section>`;
 }
 
@@ -137,6 +141,7 @@ window.addEventListener('load', refresh);
 
 const say = (sel, kind, text) => { const el = $(sel); if (el) { el.className = `pf-msg ${kind}`; el.textContent = text; } };
 document.addEventListener('click', async e => {
+  const th = e.target.closest('#v-profile [data-pf-themes] [data-p]'); if (th) { window.OpsShell?.setPalette(th.dataset.p); return; }
   const b = e.target.closest('#v-profile [data-pf]'); if (!b || b.tagName === 'FORM') return;
   const a = b.dataset.pf;
   if (a === 'rm-photo') { OpsProfile.set({ avatar: '' }); say('[data-pf-msg]', 'ok', 'Photo removed.'); }
