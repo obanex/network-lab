@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#16191c"/>
+  <path d="M12 0h40a12 12 0 0 1 12 12v20H0V12A12 12 0 0 1 12 0z" fill="#23282d"/>
+  <text x="32" y="43.5" text-anchor="middle" font-family="'Helvetica Neue', Arial, 'Segoe UI', sans-serif" font-weight="700" font-size="31" fill="#f3efe4">OL</text>
+  <rect y="31.2" width="64" height="1.6" fill="#000" fill-opacity=".6"/>
+</svg>
