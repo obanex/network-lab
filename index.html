@@ -916,7 +916,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .acct-card > .acct-link { margin-top: 10px; }
 .acct-card .sync-cloud { margin-top: 12px; }
 /* ── Welcome page and board: clean, light page system ─────────────────────── */
-.pg, #v-track { --soft: color-mix(in srgb, var(--line) 70%, transparent); --lift: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--ink) 24%, transparent); }
+:root { --soft: color-mix(in srgb, var(--line) 70%, transparent); --lift: 0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--ink) 24%, transparent); }
 .pg { padding-bottom: 96px; }
 .pg-eye { font: 600 13.5px var(--f-body); color: var(--brand); letter-spacing: .01em; margin-bottom: 10px; }
 .pg-h1 { font: 700 clamp(40px, 5vw, 66px)/1.03 var(--f-body); letter-spacing: -.035em; color: var(--ink); text-wrap: balance; }
@@ -936,7 +936,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .pg-more { margin-top: 18px; background: none; border: 0; padding: 6px 0; font: 600 15px var(--f-body); color: var(--brand); cursor: pointer; }
 .pg-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pg code { font: 500 .9em var(--f-mono); background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
-:is(.pg, #v-track) .sev { font: 600 11px var(--f-mono); padding: 2px 7px; border-radius: 99px; border: 0; background: color-mix(in srgb, currentColor 12%, transparent); }
+:is(.pg, #v-track, #v-case, #v-linux) .sev { font: 600 11px var(--f-mono); padding: 2px 7px; border-radius: 99px; border: 0; background: color-mix(in srgb, currentColor 12%, transparent); }
 .hb-ico, .wl-ico { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: var(--acc); background: color-mix(in srgb, var(--acc) 12%, var(--panel)); }
 .hb-ico svg, .wl-ico svg { width: 22px; height: 22px; }
 
@@ -1091,13 +1091,13 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 }
 
 /* ── Track pages: same clean, light system ─────────────────────────────────── */
-#v-track .thead { padding-block: 52px 0; color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 9%, var(--bg)), var(--bg)); border-bottom: 1px solid var(--soft); }
-#v-track .thead-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 24px; }
-#v-track .t-ico { width: 64px; height: 64px; border-radius: 18px; background: var(--panel); box-shadow: var(--lift); }
-#v-track .t-ico svg { width: 30px; height: 30px; }
-#v-track .t-text .pg-eye { color: var(--acc); margin-bottom: 4px; }
-#v-track .thead h1 { font: 700 clamp(36px, 4.6vw, 56px)/1.05 var(--f-body); letter-spacing: -.035em; text-transform: none; color: var(--ink); }
-#v-track .thead p#t-blurb { margin-top: 8px; color: var(--ink-2); font-size: 17px; line-height: 1.55; max-width: 60ch; padding: 0; }
+:is(#v-track, #v-linux) .thead { padding-block: 52px 0; color: var(--ink); background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 9%, var(--bg)), var(--bg)); border-bottom: 1px solid var(--soft); }
+:is(#v-track, #v-linux) .thead-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 20px 24px; }
+:is(#v-track, #v-linux) .t-ico { width: 64px; height: 64px; border-radius: 18px; background: var(--panel); box-shadow: var(--lift); }
+:is(#v-track, #v-linux) .t-ico svg { width: 30px; height: 30px; }
+:is(#v-track, #v-linux) .t-text .pg-eye { color: var(--acc); margin-bottom: 4px; }
+:is(#v-track, #v-linux) .thead h1 { font: 700 clamp(36px, 4.6vw, 56px)/1.05 var(--f-body); letter-spacing: -.035em; text-transform: none; color: var(--ink); }
+:is(#v-track, #v-linux) .t-text > p:not(.pg-eye) { margin-top: 8px; color: var(--ink-2); font-size: 17px; line-height: 1.55; max-width: 60ch; padding: 0; }
 .t-stats { display: flex; gap: 32px; margin: 0; }
 .t-stats div { display: flex; flex-direction: column-reverse; gap: 2px; }
 .t-stats dt { font-size: 13px; color: var(--ink-3); white-space: nowrap; }
@@ -1174,18 +1174,82 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 #v-track .cmp thead th { font: 600 12.5px var(--f-body); letter-spacing: 0; text-transform: none; }
 #v-track .cmp tbody tr:last-child > * { border-bottom: 0; }
 @media (max-width: 960px) {
-  #v-track .thead-row { grid-template-columns: auto minmax(0, 1fr); }
+  :is(#v-track, #v-linux) .thead-row { grid-template-columns: auto minmax(0, 1fr); }
   .t-stats { grid-column: 1 / -1; }
   #v-track .guide { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
 @media (max-width: 640px) {
-  #v-track .thead { padding-top: 32px; }
-  #v-track .thead-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  #v-track .t-ico { width: 52px; height: 52px; border-radius: 14px; }
+  :is(#v-track, #v-linux) .thead { padding-top: 32px; }
+  :is(#v-track, #v-linux) .thead-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  :is(#v-track, #v-linux) .t-ico { width: 52px; height: 52px; border-radius: 14px; }
   .t-stats { gap: 24px; } .t-stats dd { font-size: 22px; }
   #v-track .ttabs { margin-top: 24px; }
   #v-track .tbody { padding-block: 32px 64px; }
   #v-track .drill { padding: 20px; }
+}
+
+/* ── Case and lesson screens, Linux course: same clean, light system ──────── */
+.case { gap: 24px; padding-block: 28px 64px; }
+.ticket { border-radius: 22px; border-color: var(--soft); box-shadow: var(--lift); padding: 26px; gap: 16px; }
+.tk-back { font: 500 14px var(--f-body); }
+.tk-id { font: 500 13px var(--f-body); }
+.tk-id span:first-child { font-family: var(--f-mono); font-size: 12.5px; }
+.tk-title { font: 700 clamp(26px, 2.4vw, 34px)/1.15 var(--f-body); letter-spacing: -.028em; text-transform: none; }
+.tk-meta { font-size: 14px; }
+.tk-body { border-radius: 14px; padding: 16px 18px; line-height: 1.6; }
+.tk-h { font: 650 14px var(--f-body); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.tk-h > span:last-child, .tk-h > b:last-child { font-weight: 500; color: var(--ink-3); }
+.tk-obj li em { font: 600 12px var(--f-body); letter-spacing: 0; text-transform: none; }
+.tk-learned, .tk-score { border-radius: 14px; }
+.ticket .kick { font: 600 13px var(--f-body); letter-spacing: 0; text-transform: none; color: var(--acc); }
+.console { border-radius: 22px; border: 0; box-shadow: 0 2px 4px color-mix(in srgb, var(--ink) 6%, transparent), 0 30px 60px -30px color-mix(in srgb, var(--ink) 45%, transparent); }
+.con-bar { padding: 13px 18px; }
+.dots i { width: 11px; height: 11px; background: #ff5f57; } .dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
+.con-state { text-transform: none; letter-spacing: 0; font-family: var(--f-body); font-weight: 600; }
+.gd { border-radius: 16px; padding: 14px; border-color: var(--soft); }
+.gd-mode { border-radius: 12px; } .gd-mode button { border-radius: 9px; }
+.gd-head { font: 600 13.5px var(--f-body); letter-spacing: 0; text-transform: none; }
+.gd-cmd, .gd-change, .lx-code { border-radius: 12px; }
+.gd-times { font-family: var(--f-body); }
+.locked-case { border-radius: 22px; border-color: var(--soft); box-shadow: var(--lift); padding: 36px; }
+.locked-case h1 { font: 700 clamp(28px, 3vw, 38px)/1.15 var(--f-body); letter-spacing: -.028em; text-transform: none; }
+.lx-pn a { border-radius: 12px; border-color: var(--soft); }
+.lx-pn a small { font: 500 12px var(--f-body); letter-spacing: 0; text-transform: none; }
+/* Linux course page */
+#v-linux .thead { padding-bottom: 0; }
+#v-linux .lx-sum { padding-block: 28px 36px; }
+#v-linux .lx-prog p { font: 400 14px var(--f-body); color: var(--ink-3); } #v-linux .lx-prog p b { color: var(--ink); }
+#v-linux .lx-head .lx-bar > span { background: color-mix(in srgb, var(--ink) 10%, transparent); } #v-linux .lx-head .lx-bar i { background: var(--lnx); }
+#v-linux .lx-go .btn { --acc: var(--lnx); --acc-ink: #ffffff; min-height: 46px; padding: 0 20px; border-radius: 12px; font-size: 15.5px; }
+#v-linux .lx-go .btn.ghost { color: var(--ink); background: var(--panel); border-color: var(--soft); }
+#v-linux .lx-go .btn.ghost:hover { border-color: var(--line-2); background: var(--panel); }
+#v-linux .lx-body { padding-block: 44px 96px; gap: 72px; }
+#v-linux .lx-mods { gap: 16px; }
+#v-linux .lx-mod { border-radius: 20px; border-color: var(--soft); box-shadow: var(--lift); }
+#v-linux .lx-mod header { padding: 20px 20px 16px; border-bottom-color: var(--soft); align-items: center; }
+#v-linux .lx-mn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font: 700 15px var(--f-body); background: color-mix(in srgb, var(--lnx) 12%, var(--panel)); }
+#v-linux .lx-mod.full .lx-mn { background: var(--ok-soft); color: var(--ok); }
+#v-linux .lx-mod h2 { font: 650 17px/1.25 var(--f-body); letter-spacing: -.01em; text-transform: none; }
+#v-linux .lx-mc { font: 500 13px var(--f-body); padding-top: 0; }
+#v-linux .lx-ls { padding: 8px; }
+#v-linux .lx-ls a { border-radius: 12px; padding: 10px 12px; }
+#v-linux .lx-ls .min { font: 400 12.5px var(--f-body); }
+#v-linux .lx-ls a.next .st { font: 600 12px var(--f-body); letter-spacing: 0; text-transform: none; padding: 4px 10px; border-radius: 99px; }
+#v-linux .tpanel-intro { display: grid; gap: 8px; margin-bottom: 24px; }
+#v-linux .tpanel-intro h2 { font: 700 clamp(26px, 2.6vw, 32px)/1.15 var(--f-body); letter-spacing: -.025em; text-transform: none; }
+#v-linux .tpanel-intro p { color: var(--ink-2); font-size: 16px; }
+#v-linux .lx-cheat-grid { gap: 16px; }
+#v-linux .g-cmds { border-radius: 16px; border: 0; box-shadow: var(--lift); }
+#v-linux .g-cmds caption { font: 600 13px var(--f-body); letter-spacing: 0; text-transform: none; padding: 14px 16px 6px; }
+#v-linux .lx-after { border-radius: 24px; border-color: var(--soft); box-shadow: var(--lift); padding: 36px; background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--sys) 9%, var(--panel)), var(--panel) 65%); }
+#v-linux .lx-after .kick { font: 600 13px var(--f-body); letter-spacing: 0; text-transform: none; color: var(--sys); }
+#v-linux .lx-after h2 { font: 700 clamp(26px, 2.6vw, 34px)/1.15 var(--f-body); letter-spacing: -.028em; text-transform: none; }
+#v-linux .lx-after-go .btn { min-height: 46px; border-radius: 12px; padding: 0 20px; }
+@media (max-width: 640px) {
+  .ticket { padding: 20px; border-radius: 18px; }
+  .console { border-radius: 18px; }
+  #v-linux .lx-after { padding: 24px; }
+  #v-linux .lx-go .btn { flex: 1 1 auto; }
 }
 </style>
 

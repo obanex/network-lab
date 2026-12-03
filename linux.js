@@ -21,7 +21,9 @@ function renderCourse(root) {
   const go = next ? `<a class="btn${OpsCerts.get().linux ? ' ghost' : ''}" href="#linux-${next.id}">${n ? `Continue: ${next.no} ${esc(next.title)}` : 'Start lesson 1.1'}</a>` : `<a class="btn ghost" href="#linux-${LESSONS[0].id}">Start again</a>`;
   root.innerHTML = `<div class="lx" data-track="lnx">
     <div class="thead lx-head"><div class="wrap">
-      <div class="thead-row"><h1>Linux</h1><p>Learn the command line from zero. ${LESSONS.length} short lessons, each with a real terminal and tasks that tick themselves as you work.</p></div>
+      <div class="thead-row"><span class="hb-ico t-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7l4 4-4 4M11 17h8"/></svg></span>
+        <div class="t-text"><p class="pg-eye">Course</p><h1>Learn Linux</h1><p>Learn the command line from zero. ${LESSONS.length} short lessons, each with a real terminal and tasks that tick themselves as you work.</p></div>
+        <dl class="t-stats"><div><dt>lessons done</dt><dd>${n}/${LESSONS.length}</dd></div><div><dt>modules</dt><dd>${MODULES.length}</dd></div><div><dt>minutes in all</dt><dd>${LESSONS.reduce((m, l) => m + l.mins, 0)}</dd></div></dl></div>
       <div class="lx-sum">
         <div class="lx-prog"><div class="lx-bar" aria-hidden="true">${MODULES.map(md => { const ls = LESSONS.filter(l => l.mod === md.id); return `<span><i style="width:${ls.filter(l => d.has(l.id)).length / ls.length * 100}%"></i></span>`; }).join('')}</div>
           <p><b>${n} of ${LESSONS.length}</b> lessons done${n === LESSONS.length ? ' · course complete' : ''}</p></div>
