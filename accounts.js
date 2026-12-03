@@ -117,7 +117,9 @@ const errText = e => {
   if (c === 'user_already_exists' || /already registered/i.test(m)) return 'An account with this email already exists. Sign in instead.';
   if (c === 'weak_password' || /password should be/i.test(m)) return 'Choose a longer password: at least 8 characters.';
   if (c === 'email_address_invalid' || /invalid.*email/i.test(m)) return 'That email address doesn’t look right.';
+  { const wait = m.match(/after (\d+) seconds?/i); if (wait) return `Please wait ${wait[1]} seconds before asking for another code.`; }
   if (c === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Too many emails were sent recently. Please try again in about an hour.';
+  if (c === 'code_short') return 'Enter the 6-digit code from the email.';
   if (c === 'same_password') return 'That’s already your password.';
   if (c === 'otp_expired' || /token has expired|invalid.*(otp|token)/i.test(m)) return 'That code is wrong or has expired. Check it, or send a new one.';
   if (c === 'email_not_confirmed' || /email not confirmed/i.test(m)) return 'Confirm your email first: enter the code we sent you.';
@@ -125,7 +127,9 @@ const errText = e => {
 };
 dlg.addEventListener('submit', async e => {
   e.preventDefault();
-  const f = e.target.dataset.f, email = $('#acct-email', dlg)?.value.trim(), pw = $('#acct-pw', dlg)?.value;
+  // Read every field before render() rebuilds the dialog (and empties the inputs).
+  const f = e.target.dataset.f, email = $('#acct-email', dlg)?.value.trim(), pw = $('#acct-pw', dlg)?.value, code = ($('#acct-code', dlg)?.value || '').replace(/\D/g, '');
+  const npwIn = $(f === 'newpw' ? '#acct-npw' : '#acct-cpw', dlg)?.value || '';
   st.email = email || st.email; st.busy = true; st.msg = null; render();
   try {
     if (f === 'signin') {
@@ -143,15 +147,14 @@ dlg.addEventListener('submit', async e => {
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw { code: 'user_already_exists' };
       if (!data.session) { st.mode = 'verify'; st.msg = null; }
     } else if (f === 'verify') {
-      const token = ($('#acct-code', dlg)?.value || '').replace(/\D/g, '');
-      if (token.length < 6) throw { code: 'otp_expired' };
-      const { error } = await st.client.auth.verifyOtp({ email: st.email, token, type: 'signup' }); if (error) throw error;
+      if (code.length < 6) throw { code: 'code_short' };
+      const { error } = await st.client.auth.verifyOtp({ email: st.email, token: code, type: 'signup' }); if (error) throw error;
       st.mode = 'signin'; st.msg = ['ok', 'Email confirmed. You’re signed in.'];
     } else if (f === 'forgot') {
       const { error } = await st.client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error;
       st.msg = ['ok', 'If that email has an account, a reset link is on its way.'];
     } else if (f === 'newpw' || f === 'chpw') {
-      const npw = $(f === 'newpw' ? '#acct-npw' : '#acct-cpw', dlg).value;
+      const npw = npwIn;
       if (npw.length < 8) throw { code: 'weak_password' };
       const { error } = await st.client.auth.updateUser({ password: npw }); if (error) throw error;
       st.recovery = false; st.msg = ['ok', 'Password updated.'];
