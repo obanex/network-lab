@@ -89,6 +89,13 @@ function render() {
       ${msgHTML()}
       <div class="sync-row"><button type="button" class="btn ghost" data-a="sync"${st.state === 'syncing' ? ' disabled' : ''}>Sync now</button><button type="button" class="btn ghost" data-a="signout">Sign out</button></div>
       <p class="acct-fine">Signing out keeps your progress on this device too.</p>`;
+  } else if (st.mode === 'verify') {
+    // New accounts confirm their email with the code Supabase sends (the "Confirm signup" email).
+    body = `<p class="sync-sub">We emailed a code to <b>${esc(st.email || 'your address')}</b>. Enter it to finish creating your account.</p>
+      <form class="acct-form" data-f="verify"><label for="acct-code">Code from the email</label><input id="acct-code" class="acct-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required spellcheck="false">
+      <button type="submit" class="btn"${st.busy ? ' disabled' : ''}>Confirm and sign in</button></form>${msgHTML()}
+      <div class="acct-links"><button type="button" class="acct-link" data-a="resend"${st.busy ? ' disabled' : ''}>Send a new code</button><button type="button" class="acct-link" data-mode="signup">Use a different email</button></div>
+      <p class="acct-fine">Can’t find it? Check your spam folder. The code works for one hour.</p>`;
   } else {
     const up = st.mode === 'signup', forgot = st.mode === 'forgot';
     body = `${forgot ? '' : `<div class="acct-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!up}" data-mode="signin">Sign in</button><button type="button" role="tab" aria-selected="${up}" data-mode="signup">Create account</button></div>`}
@@ -102,7 +109,7 @@ function render() {
   }
   if (st.then && st.skip && !st.user && !st.recovery) body += `<button type="button" class="acct-link acct-skip" data-a="skip">${esc(st.skip || 'Continue without an account')} →</button>`;
   dlg.innerHTML = `<div class="sync-card acct-card"><button type="button" class="sync-x" data-a="close" aria-label="Close">×</button>
-    <p class="kick">Ops Lab account</p><h2 id="acct-title">${st.recovery ? 'New password' : st.user ? 'Your account' : st.mode === 'signup' ? 'Create an account' : st.mode === 'forgot' ? 'Reset password' : 'Sign in'}</h2>${body}</div>`;
+    <p class="kick">Ops Lab account</p><h2 id="acct-title">${st.recovery ? 'New password' : st.user ? 'Your account' : st.mode === 'signup' ? 'Create an account' : st.mode === 'verify' ? 'Check your email' : st.mode === 'forgot' ? 'Reset password' : 'Sign in'}</h2>${body}</div>`;
 }
 const errText = e => {
   const c = e?.code || '', m = String(e?.message || '');
@@ -112,6 +119,8 @@ const errText = e => {
   if (c === 'email_address_invalid' || /invalid.*email/i.test(m)) return 'That email address doesn’t look right.';
   if (c === 'over_email_send_rate_limit' || /rate limit/i.test(m)) return 'Too many emails were sent recently. Please try again in about an hour.';
   if (c === 'same_password') return 'That’s already your password.';
+  if (c === 'otp_expired' || /token has expired|invalid.*(otp|token)/i.test(m)) return 'That code is wrong or has expired. Check it, or send a new one.';
+  if (c === 'email_not_confirmed' || /email not confirmed/i.test(m)) return 'Confirm your email first: enter the code we sent you.';
   return 'Something went wrong. Please try again.';
 };
 dlg.addEventListener('submit', async e => {
@@ -119,11 +128,25 @@ dlg.addEventListener('submit', async e => {
   const f = e.target.dataset.f, email = $('#acct-email', dlg)?.value.trim(), pw = $('#acct-pw', dlg)?.value;
   st.email = email || st.email; st.busy = true; st.msg = null; render();
   try {
-    if (f === 'signin') { const { error } = await st.client.auth.signInWithPassword({ email, password: pw }); if (error) throw error; }
+    if (f === 'signin') {
+      const { error } = await st.client.auth.signInWithPassword({ email, password: pw });
+      // Signed up but never confirmed: send a fresh code and ask for it.
+      if (error && (error.code === 'email_not_confirmed' || /email not confirmed/i.test(error.message || ''))) {
+        await st.client.auth.resend({ type: 'signup', email });
+        st.mode = 'verify'; st.msg = ['ok', 'Your email isn’t confirmed yet, so we’ve sent you a new code.'];
+      } else if (error) throw error;
+    }
     else if (f === 'signup') {
       if ((pw || '').length < 8) throw { code: 'weak_password' };
       const { data, error } = await st.client.auth.signUp({ email, password: pw }); if (error) throw error;
-      if (!data.session) st.msg = ['ok', 'Account created. Check your email to confirm it, then sign in.'];
+      // An existing address comes back with no identities (Supabase hides whether it is registered).
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw { code: 'user_already_exists' };
+      if (!data.session) { st.mode = 'verify'; st.msg = null; }
+    } else if (f === 'verify') {
+      const token = ($('#acct-code', dlg)?.value || '').replace(/\D/g, '');
+      if (token.length < 6) throw { code: 'otp_expired' };
+      const { error } = await st.client.auth.verifyOtp({ email: st.email, token, type: 'signup' }); if (error) throw error;
+      st.mode = 'signin'; st.msg = ['ok', 'Email confirmed. You’re signed in.'];
     } else if (f === 'forgot') {
       const { error } = await st.client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error;
       st.msg = ['ok', 'If that email has an account, a reset link is on its way.'];
@@ -135,6 +158,7 @@ dlg.addEventListener('submit', async e => {
     }
   } catch (err) { st.msg = ['bad', errText(err)]; }
   st.busy = false; render();
+  $('#acct-code', dlg)?.focus();
 });
 dlg.addEventListener('click', async e => {
   if (e.target === dlg) return close();
@@ -143,11 +167,17 @@ dlg.addEventListener('click', async e => {
   if (a === 'close') close();
   if (a === 'skip') { const f = st.then; st.then = null; close(); f?.(); }
   if (a === 'sync') syncNow();
+  if (a === 'resend' && st.email) {
+    st.busy = true; st.msg = null; render();
+    try { const { error } = await st.client.auth.resend({ type: 'signup', email: st.email }); if (error) throw error; st.msg = ['ok', 'A new code is on its way.']; }
+    catch (err) { st.msg = ['bad', errText(err)]; }
+    st.busy = false; render(); $('#acct-code', dlg)?.focus();
+  }
   if (a === 'signout') { await st.client.auth.signOut(); st.msg = ['ok', 'Signed out. Your progress is still on this device.']; render(); }
 });
 let lastFocus = null;
 // open(mode, { then, skip }): `then` runs once the visitor is signed in (or picks the skip link, labelled `skip`).
-function open(mode, o = {}) { lastFocus = document.activeElement; if (mode) st.mode = mode; st.then = o.then || null; st.skip = o.skip || null; st.intro = o.intro || null; st.msg = null; render(); dlg.hidden = false; ($('#acct-email', dlg) || $('.sync-x', dlg)).focus(); }
+function open(mode, o = {}) { lastFocus = document.activeElement; if (mode) st.mode = mode; st.then = o.then || null; st.skip = o.skip || null; st.intro = o.intro || null; st.msg = null; render(); dlg.hidden = false; ($('#acct-code', dlg) || $('#acct-email', dlg) || $('.sync-x', dlg)).focus(); }
 function close() { dlg.hidden = true; st.msg = null; st.then = null; lastFocus?.focus?.(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) close(); });
 $('#acct-btn')?.addEventListener('click', () => open());
