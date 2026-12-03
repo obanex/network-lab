@@ -53,26 +53,26 @@ function person(ctx, x, feet, h, o) {
 }
 
 // A real photo of a person (background removed) stands in for the drawn figure once it has loaded.
-// In the cut-out, the face is 41% across and 9.4% down from the top of the head.
+// The photo is cropped at the thighs; in it the face is 45.8% across and 20.4% down from the top.
 const PERSON = typeof Image === 'undefined' ? null : Object.assign(new Image(), { decoding: 'async', src: 'img/person.webp' });
-const FACE_X = 0.413, FACE_Y = 0.094;
+const FACE_X = 0.458, FACE_Y = 0.204;
 const loaded = () => !!(PERSON && PERSON.complete && PERSON.naturalWidth > 0);
 const waiting = [];
 PERSON?.addEventListener('load', () => waiting.splice(0).forEach(f => f()));
 // Run `f` once the photo arrives (only needed if it has not loaded yet).
 const onAssets = f => { if (PERSON && !loaded()) waiting.push(f); };
-// Draw the photo `h` units tall with the face centred on x and the feet at `feet`; otherwise draw the figure.
-function photoPerson(ctx, x, feet, h, fallback) {
+// Draw the photo `h` units tall with the face centred on (fx, fy); otherwise draw the figure.
+function photoPerson(ctx, fx, fy, h, fallback) {
   if (!loaded()) return fallback();
   const w = h * PERSON.naturalWidth / PERSON.naturalHeight;
-  ctx.drawImage(PERSON, x - w * FACE_X, feet - h, w, h);
+  ctx.drawImage(PERSON, fx - w * FACE_X, fy - h * FACE_Y, w, h);
 }
 
 // ── Scenes ──────────────────────────────────────────────────────────────────
 // Each layer has a distance in metres; `v` (m/s) makes it move while the shutter is open, along `dir`.
 const PARK = {
   id: 'park', name: 'City park, midday sun', ev: 14, kelvin: 5500, horizon: 930,
-  face: { x: 1200, y: 808 }, subject: { layer: 'person', h: 453 }, view: { cx: 1200, cy: 880 },
+  face: { x: 1200, y: 808 }, subject: { layer: 'person', h: 226 }, view: { cx: 1200, cy: 880 },
   layers: [
     { id: 'sky', dist: 10000, draw(ctx) {
       ctx.fillStyle = lin(ctx, 0, 0, 0, 960, [[0, '#4f8fd6'], [1, '#cfe5f8']]); ctx.fillRect(-100, -100, SW + 200, SCH + 200);
@@ -95,11 +95,13 @@ const PARK = {
       rrect(ctx, 432, 1075, 12, 55, 3, '#3b3b3b'); rrect(ctx, 626, 1075, 12, 55, 3, '#3b3b3b');
       rrect(ctx, 1872, 660, 16, 470, 6, '#2f3437'); ell(ctx, 1880, 655, 34, 22, '#2f3437'); ell(ctx, 1880, 664, 22, 12, '#f6edc8');
     } },
-    { id: 'person', dist: 4, draw(ctx) { photoPerson(ctx, 1200, 1220, 453, () => person(ctx, 1200, 1220, 453, { legs: '#2c3e50', coat: '#c8553d', skin: '#e2b48f', hair: '#3b2a20', scarf: '#f2c14e' })); } },
+    { id: 'person', dist: 4, draw(ctx) { photoPerson(ctx, 1200, 808, 240, () => person(ctx, 1200, 1220, 453, { legs: '#2c3e50', coat: '#c8553d', skin: '#e2b48f', hair: '#3b2a20', scarf: '#f2c14e' })); } },
     { id: 'flowers', dist: 1.5, draw(ctx) {
       const r = rng(33);
       for (let i = 0; i < 70; i++) { const a = r() * Math.PI, rad = 120 + r() * 240; ell(ctx, 1340 + Math.cos(a) * rad * 1.3, 1080 + 520 - Math.sin(a) * rad * 1.5 + 60, 40 + r() * 30, 18 + r() * 12, r() > 0.5 ? '#3f7f3a' : '#4f9446', r() * 3); }
-      for (let i = 0; i < 34; i++) { const x = 1150 + r() * 420, y = 990 + r() * 260, c = ['#e8507a', '#f2c14e', '#fff2f5', '#d94467'][i % 4]; for (let p = 0; p < 5; p++) ell(ctx, x + Math.cos(p * 1.26) * 13, y + Math.sin(p * 1.26) * 13, 11, 7, c, p * 1.26); ell(ctx, x, y, 7, 7, '#8a5a1e'); }
+      // A low hedge in front of the person (it hides where the photo is cropped), leaves on a loose grid.
+      for (let y = 1000; y <= 1330; y += 34) for (let x = 1060; x <= 1390; x += 40) ell(ctx, x + (r() - 0.5) * 22, y + (r() - 0.5) * 14, 30 + r() * 18, 22 + r() * 10, ['#3f7f3a', '#4f9446', '#356f3f', '#478c40'][Math.floor(r() * 4)], r() * 3);
+      for (let i = 0; i < 34; i++) { const x = 1060 + r() * 500, y = 990 + r() * 280, c = ['#e8507a', '#f2c14e', '#fff2f5', '#d94467'][i % 4]; for (let p = 0; p < 5; p++) ell(ctx, x + Math.cos(p * 1.26) * 13, y + Math.sin(p * 1.26) * 13, 11, 7, c, p * 1.26); ell(ctx, x, y, 7, 7, '#8a5a1e'); }
       for (let i = 0; i < 24; i++) ell(ctx, 120 + r() * 380, 1420 + r() * 200, 50, 16, i % 2 ? '#3f7f3a' : '#4f9446', r() * 3);
     } },
   ],
@@ -170,7 +172,7 @@ const FALLS = {
 
 const CAFE = {
   id: 'cafe', name: 'Café under warm lamps', ev: 7, kelvin: 3200, horizon: 1000,
-  face: { x: 1180, y: 600 }, subject: { layer: 'barista', h: 605 }, view: { cx: 1200, cy: 820 },
+  face: { x: 1180, y: 600 }, subject: { layer: 'barista', h: 760 }, view: { cx: 1200, cy: 820 },
   layers: [
     { id: 'wall', dist: 8, draw(ctx) {
       ctx.fillStyle = '#d8cdbd'; ctx.fillRect(-100, -100, SW + 200, SCH + 200);
@@ -185,8 +187,8 @@ const CAFE = {
       rrect(ctx, 1650, 800, 300, 200, 14, '#b8bcc0'); rrect(ctx, 1680, 830, 240, 60, 8, '#8c9196'); rrect(ctx, 1700, 900, 26, 60, 4, '#2d2d2d'); rrect(ctx, 1860, 900, 26, 60, 4, '#2d2d2d');
     } },
     { id: 'barista', dist: 3, draw(ctx) {
-      // The photo, 756 units tall, with the face at (1180, 600); the drawn barista is the fallback.
-      if (photoPerson(ctx, 1180, 600 - FACE_Y * 756 + 756, 756, () => 'drawn') !== 'drawn') return;
+      // The photo, 760 units tall, with the face at (1180, 600) and the crop below the frame; the drawn barista is the fallback.
+      if (photoPerson(ctx, 1180, 600, 760, () => 'drawn') !== 'drawn') return;
       const x = 1180;
       poly(ctx, [[x - 150, 700], [x + 150, 700], [x + 190, 1060], [x - 190, 1060]], '#e9e4da');
       poly(ctx, [[x - 105, 760], [x + 105, 760], [x + 140, 1060], [x - 140, 1060]], '#3d4b5c');
@@ -347,10 +349,10 @@ const LESSONS = [
       'Zooming in also crops: at long focal lengths you have to aim carefully. <b>Drag the picture</b> to point the camera.',
       'Exposure is fixed for you. Change the focal length and framing.'],
     keys: [['Focal length', 'how wide or tight the view is'], ['Wide angle', '24–35 mm'], ['Standard', 'around 50 mm, close to what your eyes see'], ['Telephoto', '85 mm and longer']],
-    start: { N: 8, t: 1 / 250, iso: 100, f: 85, wb: 5500, tripod: true, tilt: 0, focus: 'person' }, lock: ['N', 't', 'iso', 'wb', 'tripod', 'tilt'], report: ['frac'],
+    start: { N: 8, t: 1 / 250, iso: 100, f: 50, wb: 5500, tripod: true, tilt: 0, focus: 'person' }, lock: ['N', 't', 'iso', 'wb', 'tripod', 'tilt'], report: ['frac'],
     tasks: [
       { text: 'Show the whole scene: take a photo at <b>24 mm</b>.', how: 'Focal length 24 mm.', check: (m, s) => s.f === 24, try: { f: 24 } },
-      { text: 'Full-length portrait: the person fills 60–100% of the frame height with their face in the picture.', how: '35 mm or 50 mm.', check: m => m.frac >= 0.6 && m.frac <= 1 && m.face.in, try: { f: 35 } },
+      { text: 'Half-length portrait: the person, down to the hedge, fills 60–100% of the frame height with their face in the picture.', how: '85 mm.', check: m => m.frac >= 0.6 && m.frac <= 1 && m.face.in, try: { f: 85 } },
       { text: 'Head and shoulders: <b>135 mm or longer</b>, with the face well inside the frame (drag to aim).', how: '135 mm, then drag the picture down a little so the face is not at the edge.', check: (m, s) => s.f >= 135 && m.face.in, try: { f: 135, cy: 820 } },
     ],
     recap: ['Short focal lengths show more; long ones magnify and crop.', 'With a telephoto lens, small movements of the camera move the frame a lot.'] },
