@@ -52,11 +52,27 @@ function person(ctx, x, feet, h, o) {
   line(ctx, [[x - 2 * u, cy + 4.5 * u], [x + 2 * u, cy + 4.5 * u]], '#a5604a', 0.8 * u);
 }
 
+// A real photo of a person (background removed) stands in for the drawn figure once it has loaded.
+// In the cut-out, the face is 41% across and 9.4% down from the top of the head.
+const PERSON = typeof Image === 'undefined' ? null : Object.assign(new Image(), { decoding: 'async', src: 'img/person.webp' });
+const FACE_X = 0.413, FACE_Y = 0.094;
+const loaded = () => !!(PERSON && PERSON.complete && PERSON.naturalWidth > 0);
+const waiting = [];
+PERSON?.addEventListener('load', () => waiting.splice(0).forEach(f => f()));
+// Run `f` once the photo arrives (only needed if it has not loaded yet).
+const onAssets = f => { if (PERSON && !loaded()) waiting.push(f); };
+// Draw the photo `h` units tall with the face centred on x and the feet at `feet`; otherwise draw the figure.
+function photoPerson(ctx, x, feet, h, fallback) {
+  if (!loaded()) return fallback();
+  const w = h * PERSON.naturalWidth / PERSON.naturalHeight;
+  ctx.drawImage(PERSON, x - w * FACE_X, feet - h, w, h);
+}
+
 // ── Scenes ──────────────────────────────────────────────────────────────────
 // Each layer has a distance in metres; `v` (m/s) makes it move while the shutter is open, along `dir`.
 const PARK = {
   id: 'park', name: 'City park, midday sun', ev: 14, kelvin: 5500, horizon: 930,
-  face: { x: 1200, y: 803 }, subject: { layer: 'person', h: 453 }, view: { cx: 1200, cy: 880 },
+  face: { x: 1200, y: 808 }, subject: { layer: 'person', h: 453 }, view: { cx: 1200, cy: 880 },
   layers: [
     { id: 'sky', dist: 10000, draw(ctx) {
       ctx.fillStyle = lin(ctx, 0, 0, 0, 960, [[0, '#4f8fd6'], [1, '#cfe5f8']]); ctx.fillRect(-100, -100, SW + 200, SCH + 200);
@@ -79,7 +95,7 @@ const PARK = {
       rrect(ctx, 432, 1075, 12, 55, 3, '#3b3b3b'); rrect(ctx, 626, 1075, 12, 55, 3, '#3b3b3b');
       rrect(ctx, 1872, 660, 16, 470, 6, '#2f3437'); ell(ctx, 1880, 655, 34, 22, '#2f3437'); ell(ctx, 1880, 664, 22, 12, '#f6edc8');
     } },
-    { id: 'person', dist: 4, draw(ctx) { person(ctx, 1200, 1220, 453, { legs: '#2c3e50', coat: '#c8553d', skin: '#e2b48f', hair: '#3b2a20', scarf: '#f2c14e' }); } },
+    { id: 'person', dist: 4, draw(ctx) { photoPerson(ctx, 1200, 1220, 453, () => person(ctx, 1200, 1220, 453, { legs: '#2c3e50', coat: '#c8553d', skin: '#e2b48f', hair: '#3b2a20', scarf: '#f2c14e' })); } },
     { id: 'flowers', dist: 1.5, draw(ctx) {
       const r = rng(33);
       for (let i = 0; i < 70; i++) { const a = r() * Math.PI, rad = 120 + r() * 240; ell(ctx, 1340 + Math.cos(a) * rad * 1.3, 1080 + 520 - Math.sin(a) * rad * 1.5 + 60, 40 + r() * 30, 18 + r() * 12, r() > 0.5 ? '#3f7f3a' : '#4f9446', r() * 3); }
@@ -169,6 +185,8 @@ const CAFE = {
       rrect(ctx, 1650, 800, 300, 200, 14, '#b8bcc0'); rrect(ctx, 1680, 830, 240, 60, 8, '#8c9196'); rrect(ctx, 1700, 900, 26, 60, 4, '#2d2d2d'); rrect(ctx, 1860, 900, 26, 60, 4, '#2d2d2d');
     } },
     { id: 'barista', dist: 3, draw(ctx) {
+      // The photo, 756 units tall, with the face at (1180, 600); the drawn barista is the fallback.
+      if (photoPerson(ctx, 1180, 600 - FACE_Y * 756 + 756, 756, () => 'drawn') !== 'drawn') return;
       const x = 1180;
       poly(ctx, [[x - 150, 700], [x + 150, 700], [x + 190, 1060], [x - 190, 1060]], '#e9e4da');
       poly(ctx, [[x - 105, 760], [x + 105, 760], [x + 140, 1060], [x - 140, 1060]], '#3d4b5c');
@@ -398,5 +416,5 @@ const REF = [
   ['White balance', [['Daylight 5500 K', 'sun'], ['Cloudy 6500 K / Shade 7500 K', 'warms up cool light'], ['Tungsten 3200 K', 'lamps indoors'], ['Fluorescent 4000 K', 'office lights']]],
 ];
 
-window.OpsPhotoData = { MODULES, LESSONS, SCENES, REF, AP, SHUT, ISO, FL, WB, shLabel, apLabel, wbLabel, measure, frame, viewW, viewH, SW, SCH, CW, CH };
+window.OpsPhotoData = { onAssets, MODULES, LESSONS, SCENES, REF, AP, SHUT, ISO, FL, WB, shLabel, apLabel, wbLabel, measure, frame, viewW, viewH, SW, SCH, CW, CH };
 })();

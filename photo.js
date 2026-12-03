@@ -182,6 +182,7 @@ function Camera(host, lesson, onShot) {
   this.apply = patch => { Object.assign(s, patch); if (patch.focus) { s.focusId = patch.focus; s.focus = layerDist(patch.focus); } schedule(); };
   this.shoot = shoot;
   host.camera = this; // lets the page (and tests) reach the camera
+  D.onAssets(() => { viewKey = ''; schedule(); }); // redraw once the photo of the person has loaded
   render();
 }
 
