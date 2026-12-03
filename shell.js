@@ -211,8 +211,8 @@ function route() {
   { const cur = $('.tabs-top [aria-current="page"]'), nav = $('.tabs-top'); if (cur && nav.scrollWidth > nav.clientWidth) { const a = cur.getBoundingClientRect(), b = nav.getBoundingClientRect(); if (a.right > b.right) nav.scrollLeft += a.right - b.right + 8; else if (a.left < b.left) nav.scrollLeft -= b.left - a.left + 8; } }
   const locked = view === 'case' && !OpsCases.isUnlocked(caseId);
   const key = view + '|' + t + '|' + (view === 'case' ? caseId + locked : view === 'linux' ? lesson : view === 'cert' ? cert : '');
-  if (view === 'home') { renderHome(); document.title = 'Ops Lab · Franex Labs'; }
-  if (view === 'welcome') { OpsWelcome.render($('#welcome-root')); document.title = 'Welcome to Ops Lab · Franex Labs'; }
+  if (view === 'home') { renderHome(); document.title = 'Ops Lab · Franex Solutions'; }
+  if (view === 'welcome') { OpsWelcome.render($('#welcome-root')); document.title = 'Welcome to Ops Lab · Franex Solutions'; }
   if (view === 'case' || (view === 'linux' && lesson)) store.set('ops-welcomed', '1');
   if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
   if (view === 'cert' && key !== last) document.title = `${OpsCertsUI.render($('#cert-root'), cert)} · Ops Lab`;

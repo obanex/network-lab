@@ -83,13 +83,13 @@ function draw(canvas, c, name, date) {
   ctx.strokeStyle = acc; ctx.lineWidth = 6; ctx.strokeRect(80, 80, W - 160, H - 160);
   ctx.fillStyle = acc; ctx.fillRect(80, 80, W - 160, 18);
   for (const [x, y, sx, sy] of [[80, 80, 1, 1], [W - 80, 80, -1, 1], [80, H - 80, 1, -1], [W - 80, H - 80, -1, -1]]) { ctx.fillStyle = acc; ctx.fillRect(x + sx * 22 - (sx < 0 ? 70 : 0), y + sy * 40 - (sy < 0 ? 8 : 0), 70, 8); ctx.fillRect(x + sx * 22 - (sx < 0 ? 8 : 0), y + sy * 40 - (sy < 0 ? 70 : 0), 8, 70); }
-  // Franex Labs mark, top left
+  // Franex Solutions mark, top left
   const sx = 150, sy = 150, k = 72 / 64;
   ctx.lineCap = 'butt'; ctx.lineWidth = 12 * k;
   ctx.strokeStyle = '#0B0B0C'; ctx.beginPath(); ctx.moveTo(sx + 10 * k, sy + 10 * k); ctx.lineTo(sx + 54 * k, sy + 54 * k); ctx.stroke();
   ctx.strokeStyle = '#C2410C'; ctx.beginPath(); ctx.moveTo(sx + 54 * k, sy + 10 * k); ctx.lineTo(sx + 39 * k, sy + 25 * k); ctx.moveTo(sx + 25 * k, sy + 39 * k); ctx.lineTo(sx + 10 * k, sy + 54 * k); ctx.stroke();
   setFont(ctx, 700, 40, F.body); ctx.fillStyle = '#0B0B0C'; ctx.textAlign = 'left'; ctx.fillText('FRANEX', sx + 92, sy + 50);
-  const fw = ctx.measureText('FRANEX').width; setFont(ctx, 400, 40, F.body); ctx.fillStyle = ink3; ctx.fillText('LABS', sx + 92 + fw + 12, sy + 50);
+  const fw = ctx.measureText('FRANEX').width; setFont(ctx, 400, 40, F.body); ctx.fillStyle = ink3; ctx.fillText('SOLUTIONS', sx + 92 + fw + 12, sy + 50);
   // OPS LAB split-flap tiles, top right
   const word = 'OPS LAB', tw = 42, th = 60, gap = 6, total = [...word].length * (tw + gap) - gap; let tx = W - 150 - total;
   setFont(ctx, 600, 34, F.mono);
@@ -130,7 +130,7 @@ function draw(canvas, c, name, date) {
   // Footer: ID and issuer
   ctx.textAlign = 'left'; ctx.fillStyle = ink3; setFont(ctx, 500, 20, F.mono); spaced(ctx, 'CERTIFICATE ID', 190, H - 250, 4, 'left');
   ctx.fillStyle = ink; setFont(ctx, 600, 30, F.mono); ctx.fillText(certId(c, name, date), 190, H - 208);
-  ctx.fillStyle = ink3; setFont(ctx, 400, 24, F.body); ctx.fillText(`Issued ${longDate(date)} by Franex Labs · Ops Lab, hands-on IT operations training`, 190, H - 166);
+  ctx.fillStyle = ink3; setFont(ctx, 400, 24, F.body); ctx.fillText(`Issued ${longDate(date)} by Franex Solutions · Ops Lab, hands-on IT operations training`, 190, H - 166);
 }
 
 // A one-page A4 landscape PDF around a JPEG of the canvas.
@@ -146,7 +146,7 @@ async function pdfBlob(canvas) {
   obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
   obj(4, `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream');
   obj(5, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-  obj(6, '<< /Title (Ops Lab certificate) /Producer (Ops Lab by Franex Labs) >>');
+  obj(6, '<< /Title (Ops Lab certificate) /Producer (Ops Lab by Franex Solutions) >>');
   const xref = len;
   push(`xref\n0 7\n0000000000 65535 f \n${offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });

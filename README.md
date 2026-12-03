@@ -1,6 +1,6 @@
 # Ops Lab
 
-*A Franex Labs project.*
+*A [Franex Solutions](https://franexsolutions.com) project.*
 
 Learn IT support, Linux administration, networking and security by fixing real incidents on simulated machines.
 Everything runs in the browser: no backend, no build step, no dependencies.
@@ -141,4 +141,4 @@ Hosts, logs, IPs and keys are fictional. Addresses come from ranges reserved for
 
 ---
 
-© 2026 Franex Labs. All rights reserved.
+© 2026 [Franex Solutions](https://franexsolutions.com). All rights reserved.
