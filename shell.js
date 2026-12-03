@@ -291,7 +291,7 @@ const PALETTES = [
   ['peach', 'Peach', 'Warm peach with a coral header'],
 ];
 const root = document.documentElement;
-const applyPalette = p => { if (!PALETTES.some(x => x[0] === p)) p = 'sky'; if (p !== 'sky') root.dataset.palette = p; else root.removeAttribute('data-palette'); $$('#palettes [data-p]').forEach(b => b.setAttribute('aria-checked', String(p === b.dataset.p))); };
+const applyPalette = p => { if (!PALETTES.some(x => x[0] === p)) p = 'sky'; if (p !== 'sky') root.dataset.palette = p; else root.removeAttribute('data-palette'); $$('#palettes [data-p], #nav-panel [data-p]').forEach(b => b.setAttribute('aria-checked', String(p === b.dataset.p))); };
 $('#palettes').innerHTML = `<p class="kick">Theme</p>${PALETTES.map(([id, name, d]) => `<button type="button" role="menuitemradio" data-p="${id}" aria-checked="false"><i class="sw sw-${id}" aria-hidden="true"></i><span><b>${name}</b><small>${d}</small></span></button>`).join('')}`;
 applyPalette(store.get('ops-palette'));
 const menu = $('#palettes'), btn = $('#theme');
@@ -299,6 +299,41 @@ btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hi
 menu.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; applyPalette(b.dataset.p); store.set('ops-palette', b.dataset.p === 'sky' ? null : b.dataset.p); menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); window.NetLab?.relayout(); });
 document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#palettes')) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { menu.hidden = true; btn.focus(); } });
+
+// ── Menu panel (tablets and phones): every section, the profile, and the theme colours ──
+const ICON = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const panel = $('#nav-panel'), mbtn = $('#menu-btn');
+const NP = [
+  ['Tracks', [['#support', 'it', 'IT Support'], ['#sysadmin', 'sys', 'Sysadmin'], ['#network', 'net', 'Network'], ['#security', 'sec', 'Security']]],
+  ['Courses', [['#linux', 'lnx', 'Learn Linux'], ['#photo', 'pho', 'Learn Photography']]],
+];
+panel.innerHTML = `<div class="wrap np">
+  ${NP.map(([h, links]) => `<div class="np-g"><h2>${h}</h2><ul>${links.map(([href, t, name]) => `<li><a href="${href}" data-track="${t}" data-np="${t}"><i aria-hidden="true"></i>${name}</a></li>`).join('')}</ul></div>`).join('')}
+  <div class="np-g"><h2>You</h2><ul>
+    <li><a href="#profile" data-np="profile">${ICON('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.4-3.8 4.4-5.6 7.5-5.6s6.1 1.8 7.5 5.6"/>')}Your profile</a></li>
+    <li><a href="#board" data-np="home">${ICON('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>')}Incident board</a></li>
+    <li><a href="#certificates" data-np="cert">${ICON('<circle cx="12" cy="9" r="5"/><path d="M9 13.5L7.5 21l4.5-2.5 4.5 2.5-1.5-7.5"/>')}Certificates</a></li>
+    <li><button type="button" class="np-link" data-np-act="progress">${ICON('<path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>')}Save or move progress</button></li>
+  </ul></div>
+  <div class="np-g"><h2>Theme</h2><div class="np-themes" role="radiogroup" aria-label="Theme">${PALETTES.map(([id, name]) => `<button type="button" role="radio" data-p="${id}" aria-checked="false"><i class="sw sw-${id}" aria-hidden="true"></i>${name}</button>`).join('')}</div></div>
+</div>`;
+applyPalette(store.get('ops-palette'));
+const setMenu = open => {
+  panel.hidden = !open; mbtn.setAttribute('aria-expanded', String(open)); mbtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  if (!open) return;
+  const cur = $('.tabs-top [aria-current="page"]')?.dataset.nav || (location.hash.startsWith('#profile') ? 'profile' : location.hash.startsWith('#cert') ? 'cert' : !$('#v-home').hidden ? 'home' : '');
+  panel.querySelectorAll('[data-np]').forEach(a => { if (a.dataset.np === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+};
+mbtn.addEventListener('click', e => { e.stopPropagation(); setMenu(panel.hidden); });
+panel.addEventListener('click', e => {
+  const p = e.target.closest('[data-p]'); if (p) { applyPalette(p.dataset.p); store.set('ops-palette', p.dataset.p === 'sky' ? null : p.dataset.p); window.NetLab?.relayout(); return; }
+  if (e.target.closest('[data-np-act="progress"]')) { setMenu(false); $('#sync-btn')?.click(); return; }
+  if (e.target.closest('a')) setMenu(false);
+});
+document.addEventListener('click', e => { if (!panel.hidden && !e.target.closest('#nav-panel, #menu-btn')) setMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { setMenu(false); mbtn.focus(); } });
+window.addEventListener('hashchange', () => setMenu(false));
+matchMedia('(min-width: 901px)').addEventListener?.('change', m => { if (m.matches) setMenu(false); });
 
 animateFlap();
 route();
