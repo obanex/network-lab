@@ -1370,6 +1370,10 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 .acct-btn .av { margin-left: 0; width: 26px; height: 26px; }
 .acct-btn[data-state="off"] { padding: 0 12px 0 5px; }
 .acct-btn[data-state="off"] .av { margin-left: 0; }
+/* Signed in (or inside Claude), the button is just your photo or initial. */
+.acct-btn:not([data-state="off"]) { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: 50%; }
+.acct-btn:not([data-state="off"]) .long { display: none; }
+.acct-btn:not([data-state="off"]) .av { width: 32px; height: 32px; font-size: 15px; }
 .bar .tabs-top { gap: 2px; }
 .bar .tabs-top a { padding: 7px 10px; }
 .menu-btn { display: none; place-items: center; width: 38px; height: 34px; border-radius: 10px; border: 1px solid #ffffff66; background: #ffffff1f; color: #ffffff; cursor: pointer; }
