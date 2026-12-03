@@ -15,14 +15,15 @@ if (typeof window.claude?.use === 'function') return; // inside Claude: Claude a
 const st = { client: null, user: null, state: 'loading', mode: 'signin', msg: null, busy: false, recovery: false, lastSync: null, remoteSig: null, pushing: false, again: false, then: null, skip: null, intro: null };
 
 // ── Progress <-> account ────────────────────────────────────────────────────
-const snapshot = () => ({ v: 1, solved: [...OpsProgress.get()].sort(), scores: OpsScores.get(), ach: [...OpsAch.get()].sort(), linux: [...OpsLinux.get()].sort(), certs: OpsCerts.get() });
-const sig = d => JSON.stringify({ solved: d.solved, scores: d.scores, ach: d.ach, linux: d.linux, certs: d.certs });
+const snapshot = () => ({ v: 1, solved: [...OpsProgress.get()].sort(), scores: OpsScores.get(), ach: [...OpsAch.get()].sort(), linux: [...OpsLinux.get()].sort(), photo: [...OpsPhoto.get()].sort(), certs: OpsCerts.get() });
+const sig = d => JSON.stringify({ solved: d.solved, scores: d.scores, ach: d.ach, linux: d.linux, photo: d.photo, certs: d.certs });
 function mergeIn(d) {
   if (!d || typeof d !== 'object') return;
   const fire = name => window.dispatchEvent(new CustomEvent(name, { detail: { source: 'account' } }));
   OpsScores.merge(d.scores, 'account');
   if (Array.isArray(d.ach) && OpsAch.add(...d.ach.filter(x => typeof x === 'string'))) fire('ops-ach');
   if (Array.isArray(d.linux) && OpsLinux.add(...d.linux.filter(x => typeof x === 'string'))) fire('ops-linux');
+  if (Array.isArray(d.photo) && OpsPhoto.add(...d.photo.filter(x => typeof x === 'string'))) fire('ops-photo');
   if (OpsCerts.merge(d.certs)) fire('ops-certs');
   if (Array.isArray(d.solved)) OpsProgress.merge(d.solved, 'account');
 }
@@ -47,7 +48,7 @@ async function push(force) {
 }
 let timer = null;
 const schedule = () => { clearTimeout(timer); timer = setTimeout(() => push(), 1200); };
-for (const ev of ['ops-progress', 'ops-scores', 'ops-ach', 'ops-linux', 'ops-certs']) window.addEventListener(ev, e => { if (st.user && e.detail?.source !== 'account') schedule(); });
+for (const ev of ['ops-progress', 'ops-scores', 'ops-ach', 'ops-linux', 'ops-photo', 'ops-certs']) window.addEventListener(ev, e => { if (st.user && e.detail?.source !== 'account') schedule(); });
 
 async function syncNow() {
   setState('syncing');

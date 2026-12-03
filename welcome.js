@@ -19,7 +19,7 @@ const PICK = {
 function started() {
   if (store.get('ops-welcomed')) return true;
   if (window.OpsAccount?.user) return true;
-  try { return OpsCases.solved().length > 0 || OpsLinux.get().size > 0 || Object.keys(OpsScores.get()).length > 0; } catch (e) { return false; }
+  try { return OpsCases.solved().length > 0 || OpsLinux.get().size > 0 || OpsPhoto.get().size > 0 || Object.keys(OpsScores.get()).length > 0; } catch (e) { return false; }
 }
 // Accounts exist on the public site only (inside Claude, the Claude account keeps progress). accounts.js loads after
 // this page first renders, so decide from where we are rather than whether OpsAccount is there yet.
@@ -39,6 +39,12 @@ function firstLesson() {
   const done = OpsLinux.get(), L = OpsLinuxCourse.LESSONS;
   const l = L.find(x => !done.has(x.id)) || L[0];
   return { dest: '#linux-' + l.id, title: l.title, next: done.size > 0 };
+}
+
+function firstPhoto() {
+  const done = OpsPhoto.get(), L = OpsPhotoCourse.LESSONS;
+  const l = L.find(x => !done.has(x.id)) || L[0];
+  return { dest: '#photo-' + l.id, title: l.title, next: done.size > 0 };
 }
 
 function go(dest) {
@@ -68,6 +74,7 @@ const ICON = {
   net: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-6 5M12 12l6 5"/>',
   sec: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   lnx: '<path d="M5 7l4 4-4 4M11 17h8"/>',
+  pho: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
@@ -141,10 +148,11 @@ function render(root) {
 
     <section class="pg-sec" id="wl-pick" aria-labelledby="wl-pick-h">
       <div class="pg-head"><p class="pg-eye">${user ? 'You’re signed in' : 'Choose a track'}</p><h2 class="pg-h2" id="wl-pick-h">Pick where to start</h2>
-        <p class="pg-sub">Every track starts at Level 1 and gets harder as you go. Switch any time.</p></div>
+        <p class="pg-sub">Every track starts at Level 1 and gets harder as you go. Switch any time, or take a break with the photography course.</p></div>
       <div class="wl-pick">
         ${card('lnx', 'Linux', 'Never used a terminal? Start from zero. Most lessons take under five minutes.', lx, 'First lesson', ' wl-lx')}
         ${tracks}
+        ${card('pho', 'Photography', 'Something different: learn exposure, focus and composition on a simulated camera.', firstPhoto(), 'First lesson')}
       </div>
       <p class="wl-all"><a href="#board">Or browse all ${CASES.length} cases on the incident board ${arrow}</a></p>
     </section>

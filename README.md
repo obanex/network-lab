@@ -64,6 +64,12 @@ such as a no-hint P1, finishing a track, beating a case's time estimate, or fini
 **Works on phones.** On touch screens the terminal gets a key row with Tab, arrows and the symbols phone
 keyboards hide (`| / - ~ * > $`), plus Ctrl+C.
 
+**Learn Photography.** A 12-lesson course on a simulated camera (`#photo`). Learners change aperture, shutter
+speed, ISO, focal length, white balance, focus and framing, then take the shot: exposure follows the real EV maths,
+depth of field the thin-lens circle of confusion, and motion blur, camera shake, noise and colour casts are drawn from
+the settings. Tasks are checked against each photo, from metering and depth of field to the rule of thirds and the
+histogram. Finishing it earns the Photography Fundamentals certificate.
+
 **Welcome page.** First-time visitors land on a welcome page that explains what Ops Lab is, shows what a
 case looks like and lets them pick where to start (the Linux course or any of the four tracks). On the website,
 picking a start offers a free account first, with a link to skip it; after signing up they go straight to the case
@@ -112,6 +118,8 @@ Then open <http://localhost:8000>.
 | `welcome.js` | The welcome page for new visitors and its sign-up-then-start flow |
 | `linux-lessons.js` | The Linux course: modules, lessons, task checks and the cheat sheet |
 | `linux.js` | The course page, the lesson screen and the home-page banner |
+| `photo-lessons.js` | Photography scenes, the camera maths (exposure, depth of field, motion) and the 12 lessons |
+| `photo.js` | The simulated camera, the photography course page and lesson screen |
 | `accounts.js` | Sign up, sign in, password reset and account sync with Supabase (public site only) |
 | `progress.js`, `sync.js` | Solved cases, best scores, achievements and finished lessons; progress codes, sync links and Claude account sync |
 | `achieve.js` | Achievement rules, unlock toasts and the achievements grid |
