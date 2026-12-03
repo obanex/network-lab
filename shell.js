@@ -72,7 +72,8 @@ function renderHome() {
   const done = solved(), open = OpsCases.unlockedLevels(), lessons = OpsLinuxCourse.count();
   const fresh = !done.size && !lessons;
   $('#hb-eye').textContent = fresh ? 'Night shift · you are on call' : `Level ${open} of ${LEVELS.length} · ${LEVELS[open - 1].name}`;
-  $('#hb-h1').textContent = fresh ? 'Your first shift starts now.' : done.size === CASES.length ? 'Every ticket closed.' : 'Welcome back.';
+  const who = OpsProfile.get().name.split(' ')[0];
+  $('#hb-h1').textContent = fresh ? 'Your first shift starts now.' : done.size === CASES.length ? 'Every ticket closed.' : who ? `Welcome back, ${who}.` : 'Welcome back.';
   $('#hb-lede').textContent = fresh ? `${LEVELS[0].ids.length} beginner incidents are waiting. Pick one, open the terminal and find the cause.`
     : done.size === CASES.length ? 'You have solved every case. Go back for three stars, or finish the Linux course.'
     : `You have solved ${done.size} of ${CASES.length} cases${lessons ? ` and ${lessons} Linux lesson${lessons === 1 ? '' : 's'}` : ''}. Your next ticket is ready.`;
@@ -199,6 +200,7 @@ function route() {
   let cert = null;
   if (h === 'linux' || h.startsWith('linux-')) { view = 'linux'; t = 'lnx'; lesson = h.slice(6) || null; }
   else if (h === 'photo' || h.startsWith('photo-')) { view = 'photo'; t = 'pho'; lesson = h.slice(6) || null; }
+  else if (h === 'profile') view = 'profile';
   else if (h === 'certificates' || h.startsWith('cert-')) { view = 'cert'; cert = h === 'certificates' ? null : h.slice(5); }
   else if (h.startsWith('case-')) { caseId = h.slice(5); view = CASES.some(c => c.id === caseId) ? 'case' : 'home'; t = CASES.find(c => c.id === caseId)?.track; }
   else if (h.startsWith('hw-')) { view = 'track'; t = DEVICES.find(d => d.id === h.slice(3))?.track || 'net'; tab = 'hardware'; window.NetLab?.setDevice(h.slice(3)); }
@@ -219,6 +221,7 @@ function route() {
   if (view === 'track') { renderTrack(t, tab, topic); document.title = `${INFO[t].name} · Ops Lab`; if (topic && OpsSeen.guides.add(t + ':' + topic)) window.dispatchEvent(new CustomEvent('ops-seen')); }
   if (view === 'cert' && key !== last) document.title = `${OpsCertsUI.render($('#cert-root'), cert)} · Ops Lab`;
   if (view === 'linux' && key !== last) document.title = `${OpsLinuxCourse.render($('#linux-root'), lesson)} · Ops Lab`;
+  if (view === 'profile') document.title = `${OpsProfileUI.render()} · Ops Lab`;
   if (view === 'photo' && key !== last) document.title = `${OpsPhotoCourse.render($('#photo-root'), lesson)} · Ops Lab`;
   if (view === 'case' && key !== last) {
     const c = CASES.find(x => x.id === caseId);
@@ -245,6 +248,7 @@ window.addEventListener('ops-progress', e => {
 // Signing in or out changes what the welcome page offers, and a signed-in learner at the bare address gets the board.
 window.addEventListener('ops-account', () => { if (!$('#v-welcome').hidden) route(); });
 window.addEventListener('ops-ach', footer);
+window.addEventListener('ops-profile', () => { if (!$('#v-home').hidden) renderHome(); });
 // A finished lesson (here or synced from another device) updates the footer, the home banner and the course page.
 // A finished photography lesson updates the footer, the home banner and the course page.
 window.addEventListener('ops-photo', () => {

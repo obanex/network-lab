@@ -86,4 +86,26 @@ window.OpsCerts = (() => {
   };
 })();
 window.OpsSeen = { guides: idSet('ops-seen-guides'), devices: idSet('ops-seen-devices') };
+// Profile: a display name and a small photo (a JPEG data URL). The newest copy wins when devices sync.
+// It is not progress, so starting over keeps it.
+window.OpsProfile = (() => {
+  const KEY = 'ops-profile'; let mem = {};
+  const read = () => { const v = load(KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : mem; };
+  const clean = p => ({
+    name: typeof p?.name === 'string' ? p.name.trim().slice(0, 48) : '',
+    avatar: typeof p?.avatar === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.avatar) && p.avatar.length < 80000 ? p.avatar : '',
+    updated: typeof p?.updated === 'string' ? p.updated : '',
+  });
+  return {
+    get: () => clean(read()),
+    set(patch) { mem = clean({ ...read(), ...patch, updated: new Date().toISOString() }); save(KEY, mem); emit('ops-profile', 'local'); },
+    // Take another device's copy if it is newer. Returns true if anything changed.
+    merge(other, source = 'sync') {
+      if (!other || typeof other !== 'object') return false;
+      const o = clean(other), cur = clean(read());
+      if (!o.updated || (cur.updated && cur.updated >= o.updated)) return false;
+      mem = o; save(KEY, o); emit('ops-profile', source); return true;
+    },
+  };
+})();
 })();

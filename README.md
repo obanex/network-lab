@@ -76,6 +76,11 @@ picking a start offers a free account first, with a link to skip it; after signi
 or lesson they picked. Returning learners go to the incident board, which also lives at `#board`; the welcome page
 is always at `#welcome`.
 
+**Profile.** `#profile` shows your photo and display name, a summary of everything earned, stars by track,
+your badges and certificates, and account settings: change password, sync, progress codes and sign out. The name
+and a small photo are kept with your progress, so they follow your account (or your Claude account inside the
+artifact). The display name greets you on the board and pre-fills your certificates.
+
 **Accounts.** On the website, learners can create a free account with an email and password (Supabase).
 Their progress (solved cases, stars, achievements, lessons and certificates) is saved to the account and
 merges with whatever is on the device when they sign in, so it follows them to any browser. Each
@@ -116,6 +121,7 @@ Then open <http://localhost:8000>.
 | `index.html` | Layout and styles (four light palettes) |
 | `shell.js` | Routing, home board, track pages, field-guide reader |
 | `welcome.js` | The welcome page for new visitors and its sign-up-then-start flow |
+| `profile.js` | The Profile page: photo, display name, stars, badges, certificates and account settings |
 | `linux-lessons.js` | The Linux course: modules, lessons, task checks and the cheat sheet |
 | `linux.js` | The course page, the lesson screen and the home-page banner |
 | `photo-lessons.js` | Photography scenes, the camera maths (exposure, depth of field, motion) and the 12 lessons |

@@ -15,8 +15,8 @@ if (typeof window.claude?.use === 'function') return; // inside Claude: Claude a
 const st = { client: null, user: null, state: 'loading', mode: 'signin', msg: null, busy: false, recovery: false, lastSync: null, remoteSig: null, pushing: false, again: false, then: null, skip: null, intro: null };
 
 // ── Progress <-> account ────────────────────────────────────────────────────
-const snapshot = () => ({ v: 1, solved: [...OpsProgress.get()].sort(), scores: OpsScores.get(), ach: [...OpsAch.get()].sort(), linux: [...OpsLinux.get()].sort(), photo: [...OpsPhoto.get()].sort(), certs: OpsCerts.get() });
-const sig = d => JSON.stringify({ solved: d.solved, scores: d.scores, ach: d.ach, linux: d.linux, photo: d.photo, certs: d.certs });
+const snapshot = () => ({ v: 1, solved: [...OpsProgress.get()].sort(), scores: OpsScores.get(), ach: [...OpsAch.get()].sort(), linux: [...OpsLinux.get()].sort(), photo: [...OpsPhoto.get()].sort(), certs: OpsCerts.get(), profile: OpsProfile.get() });
+const sig = d => JSON.stringify({ solved: d.solved, scores: d.scores, ach: d.ach, linux: d.linux, photo: d.photo, certs: d.certs, profile: d.profile?.updated || '' });
 function mergeIn(d) {
   if (!d || typeof d !== 'object') return;
   const fire = name => window.dispatchEvent(new CustomEvent(name, { detail: { source: 'account' } }));
@@ -25,6 +25,7 @@ function mergeIn(d) {
   if (Array.isArray(d.linux) && OpsLinux.add(...d.linux.filter(x => typeof x === 'string'))) fire('ops-linux');
   if (Array.isArray(d.photo) && OpsPhoto.add(...d.photo.filter(x => typeof x === 'string'))) fire('ops-photo');
   if (OpsCerts.merge(d.certs)) fire('ops-certs');
+  OpsProfile.merge(d.profile, 'account');
   if (Array.isArray(d.solved)) OpsProgress.merge(d.solved, 'account');
 }
 async function pull() {
@@ -48,7 +49,7 @@ async function push(force) {
 }
 let timer = null;
 const schedule = () => { clearTimeout(timer); timer = setTimeout(() => push(), 1200); };
-for (const ev of ['ops-progress', 'ops-scores', 'ops-ach', 'ops-linux', 'ops-photo', 'ops-certs']) window.addEventListener(ev, e => { if (st.user && e.detail?.source !== 'account') schedule(); });
+for (const ev of ['ops-progress', 'ops-scores', 'ops-ach', 'ops-linux', 'ops-photo', 'ops-certs', 'ops-profile']) window.addEventListener(ev, e => { if (st.user && e.detail?.source !== 'account') schedule(); });
 
 async function syncNow() {
   setState('syncing');
@@ -60,11 +61,8 @@ function setState(s, note = '') { st.state = s; st.note = note; paint(); if (!dl
 function paint() {
   const b = $('#acct-btn'); if (!b) return;
   b.hidden = false;
-  const name = st.user?.email || '';
   b.dataset.state = st.user ? (st.state === 'error' ? 'error' : 'on') : 'off';
-  b.querySelector('.long').textContent = st.user ? 'Account' : 'Sign in';
-  b.querySelector('.av').textContent = st.user ? (name[0] || '?').toUpperCase() : '';
-  b.setAttribute('aria-label', st.user ? `Account: ${name}` : 'Sign in or create an account');
+  window.OpsProfileUI?.paintButton(); // the photo, label and description come from the profile
 }
 
 // ── Dialog ──────────────────────────────────────────────────────────────────
@@ -88,7 +86,8 @@ function render() {
       <section><h3>Password</h3><form class="acct-form" data-f="chpw"><label for="acct-cpw" class="vh">New password</label><input id="acct-cpw" type="password" autocomplete="new-password" minlength="8" placeholder="New password (8+ characters)" required><button type="submit" class="btn ghost"${st.busy ? ' disabled' : ''}>Change password</button></form></section>
       ${msgHTML()}
       <div class="sync-row"><button type="button" class="btn ghost" data-a="sync"${st.state === 'syncing' ? ' disabled' : ''}>Sync now</button><button type="button" class="btn ghost" data-a="signout">Sign out</button></div>
-      <p class="acct-fine">Signing out keeps your progress on this device too.</p>`;
+      <p class="acct-fine">Signing out keeps your progress on this device too.</p>
+      <a class="acct-link" href="#profile" data-a="close">Open your profile →</a>`;
   } else if (st.mode === 'verify') {
     // New accounts confirm their email with the code Supabase sends (the "Confirm signup" email).
     body = `<p class="sync-sub">We emailed a code to <b>${esc(st.email || 'your address')}</b>. Enter it to finish creating your account.</p>
@@ -183,7 +182,8 @@ let lastFocus = null;
 function open(mode, o = {}) { lastFocus = document.activeElement; if (mode) st.mode = mode; st.then = o.then || null; st.skip = o.skip || null; st.intro = o.intro || null; st.msg = null; render(); dlg.hidden = false; ($('#acct-code', dlg) || $('#acct-email', dlg) || $('.sync-x', dlg)).focus(); }
 function close() { dlg.hidden = true; st.msg = null; st.then = null; lastFocus?.focus?.(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) close(); });
-$('#acct-btn')?.addEventListener('click', () => open());
+// Signed in, the top-bar button opens the Profile page; signed out, it offers sign-in.
+$('#acct-btn')?.addEventListener('click', () => { if (st.user) location.hash = 'profile'; else open('signin'); });
 
 // ── Start: load the Supabase library, restore any session, then sync ───────
 function start() {
@@ -207,5 +207,10 @@ s.onload = () => { try { start(); } catch (e) { setState('unavailable'); } };
 s.onerror = () => setState('unavailable');
 document.head.appendChild(s);
 
-window.OpsAccount = { open, get user() { return st.user; }, get state() { return st.state; }, syncNow };
+window.OpsAccount = {
+  open, syncNow, errText,
+  get user() { return st.user; }, get state() { return st.state; }, get note() { return st.note; }, get lastSync() { return st.lastSync; },
+  async changePassword(pw) { if ((pw || '').length < 8) throw { code: 'weak_password' }; const { error } = await st.client.auth.updateUser({ password: pw }); if (error) throw error; },
+  async signOut() { await st.client.auth.signOut(); },
+};
 })();

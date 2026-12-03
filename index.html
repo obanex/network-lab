@@ -902,9 +902,12 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 /* ── Accounts ── */
 .acct-btn .av { display: grid; place-items: center; width: 24px; height: 24px; margin-left: -6px; border-radius: 50%; background: #ffffff; color: var(--band); font: 700 13px var(--f-body); }
 .acct-btn .av:empty { display: none; } .acct-btn .av:empty + .long { margin-left: 0; }
+.acct-btn .av img, .pf-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.acct-btn .av svg { width: 16px; height: 16px; }
+.acct-btn[data-state="off"] .av { background: #ffffff33; color: #ffffff; }
 .acct-btn[data-state="off"] { padding: 0 14px; }
 .acct-btn[data-state="error"] .av { background: var(--warn-soft); color: var(--warn); }
-@media (max-width: 640px) { .acct-btn { display: none !important; } }
+@media (max-width: 640px) { .acct-btn { padding: 0 3px; width: 38px; justify-content: center; } .acct-btn .long { display: none; } .acct-btn .av { margin: 0; width: 30px; height: 30px; } #sync-btn { display: none; } }
 .acct-card h2 { margin-top: 2px; }
 .acct-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; margin-top: 14px; border-radius: 10px; background: var(--panel-3); }
 .acct-tabs button { min-height: 38px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: 600 14px var(--f-body); cursor: pointer; }
@@ -1314,6 +1317,51 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
   .cam-shoot, .cam-toggles { grid-column: 1 / -1; }
   .cam-strip { padding: 12px 14px 14px; }
 }
+
+/* ── Profile ───────────────────────────────────────────────────────────────── */
+.pf-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px 40px; align-items: start; padding-top: 56px; }
+.pf-photo { display: grid; justify-items: center; gap: 12px; }
+.pf-av { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--brand) 14%, var(--panel)); color: var(--brand); font: 700 52px var(--f-body); box-shadow: 0 0 0 5px var(--panel), var(--lift); }
+.pf-av svg { width: 56px; height: 56px; }
+.pf-photo-acts { display: grid; justify-items: center; gap: 2px; }
+.pf-up { cursor: pointer; border-radius: 10px; }
+.pf-up:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.pf-photo-acts .pg-more { margin-top: 0; font-size: 14px; }
+.pf-name { font-size: clamp(32px, 4vw, 48px); }
+.pf-sub { margin-top: 8px; color: var(--ink-3); font-size: 15px; }
+.pf-form { display: grid; gap: 6px; max-width: 460px; }
+.pf-nameform { margin-top: 22px; }
+.pf-form label { font: 600 13px var(--f-body); color: var(--ink-2); }
+.pf-form input:not(.vh) { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); color: var(--ink); font: 500 16px var(--f-body); min-width: 0; }
+.pf-form input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+.pf-row { display: flex; gap: 8px; } .pf-row input { flex: 1; }
+.pf .pf-form .btn { --acc: var(--brand); --acc-ink: #ffffff; border-radius: 10px; justify-self: start; min-height: 44px; }
+.pf-hint { font-size: 13px; color: var(--ink-3); }
+.pf-msg { min-height: 1.4em; margin-top: 8px; font-size: 14px; color: var(--ink-3); }
+.pf-msg.ok { color: var(--ok); } .pf-msg.bad { color: var(--bad); }
+.pf-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 44px; padding: 24px 28px; border-radius: 20px; background: var(--panel); border: 1px solid var(--soft); box-shadow: var(--lift); gap: 12px 20px; }
+.pf-tracks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.pf-track { display: grid; gap: 8px; padding: 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--soft); box-shadow: var(--lift); text-decoration: none; color: var(--ink); }
+.pf-track b { font-size: 17px; font-weight: 650; color: var(--acc); }
+.pf-bar { height: 8px; border-radius: 99px; background: var(--panel-3); overflow: hidden; } .pf-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #e0a100, #f2c14e); }
+.pf-tn { font: 600 15px var(--f-body); } .pf-track small { font-size: 13px; color: var(--ink-3); }
+.pf-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: start; }
+.pf-card { display: grid; gap: 10px; padding: 22px; border-radius: 20px; background: var(--panel); border: 1px solid var(--soft); box-shadow: var(--lift); }
+.pf-card h3 { font: 650 17px var(--f-body); }
+.pf-card p:not(.pf-msg) { color: var(--ink-2); font-size: 15px; line-height: 1.55; }
+.pf-card > .btn { justify-self: start; border-radius: 10px; }
+.pf-card-cta { background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 9%, var(--panel)), var(--panel) 70%); }
+.pf-btns { display: flex; flex-wrap: wrap; gap: 8px; } .pf-card-cta .btn:not(.ghost) { --acc: var(--brand); --acc-ink: #ffffff; } .pf-btns .btn { border-radius: 10px; }
+.hb-profile { display: inline-flex; gap: 6px; margin-top: 22px; color: var(--brand); font-weight: 600; text-decoration: none; }
+.hb-profile:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1180px) { .pf-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .pf-head { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding-top: 36px; }
+  .pf-id { display: grid; justify-items: center; width: 100%; } .pf-form { width: 100%; text-align: left; }
+  .pf-av { width: 112px; height: 112px; font-size: 44px; }
+  .pf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 20px; }
+  .pf-tracks { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
 
 <header class="bar">
@@ -1337,6 +1385,27 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
   <!-- WELCOME (new visitors) -->
   <section class="view" id="v-welcome" hidden><div id="welcome-root"></div></section>
 
+  <!-- PROFILE: photo, name, everything earned, account settings -->
+  <section class="view" id="v-profile" hidden>
+    <div class="wrap pg hb pf">
+      <div id="profile-root"></div>
+      <section class="pg-sec" id="achievements" aria-labelledby="ach-h">
+        <div class="pg-head pg-head-row"><div><p class="pg-eye">Achievements</p><h2 class="pg-h2" id="ach-h">Stars and badges</h2></div><span class="pg-meta" id="ach-count"></span></div>
+        <p class="pg-sub">Solve a case with no hints for <span class="stars">★★★</span>, with one or two for <span class="stars">★★☆</span>, or with the step-by-step guide for <span class="stars">★☆☆</span>. Your best result per case is kept.</p>
+        <ul class="ach-grid" id="ach-grid"></ul>
+        <button type="button" class="pg-more" id="ach-more" aria-expanded="false">Show all achievements</button>
+      </section>
+
+      <section class="pg-sec" id="certificates-home" aria-labelledby="cert-h">
+        <div class="pg-head pg-head-row"><div><p class="pg-eye">Certificates</p><h2 class="pg-h2" id="cert-h">Earn your certificates</h2></div><span class="pg-meta" id="cert-count"></span></div>
+        <p class="pg-sub">Finish the Linux course or every case in a track to earn a certificate with your name on it. Download it as a PDF or an image.</p>
+        <ul class="cert-grid" id="cert-grid"></ul>
+      </section>
+
+      <div id="profile-account"></div>
+    </div>
+  </section>
+
   <!-- HOME (the incident board) -->
   <section class="view" id="v-home">
     <div class="wrap pg hb">
@@ -1347,6 +1416,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
           <p class="pg-lede" id="hb-lede"></p>
           <div id="hero-progress"></div>
           <dl class="hb-stats" id="hero-stats"></dl>
+          <a class="hb-profile" href="#profile">Your profile, badges and certificates <span aria-hidden="true">→</span></a>
         </div>
         <a class="hb-next" id="hero-start" href="#case-disk-full"></a>
       </header>
@@ -1361,19 +1431,6 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
         <div class="hb-tracks" id="track-cards"></div>
         <div id="lx-promo"></div>
         <div id="ph-promo"></div>
-      </section>
-
-      <section class="pg-sec" id="achievements" aria-labelledby="ach-h">
-        <div class="pg-head pg-head-row"><div><p class="pg-eye">Achievements</p><h2 class="pg-h2" id="ach-h">Stars and badges</h2></div><span class="pg-meta" id="ach-count"></span></div>
-        <p class="pg-sub">Solve a case with no hints for <span class="stars">★★★</span>, with one or two for <span class="stars">★★☆</span>, or with the step-by-step guide for <span class="stars">★☆☆</span>. Your best result per case is kept.</p>
-        <ul class="ach-grid" id="ach-grid"></ul>
-        <button type="button" class="pg-more" id="ach-more" aria-expanded="false">Show all achievements</button>
-      </section>
-
-      <section class="pg-sec" id="certificates-home" aria-labelledby="cert-h">
-        <div class="pg-head pg-head-row"><div><p class="pg-eye">Certificates</p><h2 class="pg-h2" id="cert-h">Earn your certificates</h2></div><span class="pg-meta" id="cert-count"></span></div>
-        <p class="pg-sub">Finish the Linux course or every case in a track to earn a certificate with your name on it. Download it as a PDF or an image.</p>
-        <ul class="cert-grid" id="cert-grid"></ul>
       </section>
 
       <p class="hb-new">New here? <a href="#welcome">See how Ops Lab works →</a></p>
@@ -1498,6 +1555,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
     </div>
     <nav class="foot-col" aria-label="Tracks"><h2>Tracks</h2><ul id="foot-tracks"></ul></nav>
     <nav class="foot-col" aria-label="Learn"><h2>Learn</h2><ul>
+      <li><a href="#profile"><span class="t">Your profile</span></a></li>
       <li><a href="#welcome"><span class="t">What is Ops Lab?</span></a></li>
       <li><a href="#board"><span class="t">The incident board</span></a></li>
       <li><a href="#linux"><span class="t">Learn Linux from zero</span></a></li>
@@ -1539,6 +1597,7 @@ table.cmp.ref { min-width: 760px; } .cmp.ref tbody tr { cursor: default; }
 <script src="photo.js"></script>
 <script src="certs.js"></script>
 <script src="welcome.js"></script>
+<script src="profile.js"></script>
 <script src="shell.js"></script>
 <script src="sync.js"></script>
 <script src="accounts.js"></script>

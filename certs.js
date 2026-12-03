@@ -214,7 +214,7 @@ function render(root, id) {
       ${todo.length > 50 ? `<p class="cert-more">…and ${todo.length - 50} more.</p>` : ''}</div></div>`;
     return `${c.title} certificate`;
   }
-  const name = store.get(NAME_KEY) || '';
+  const name = store.get(NAME_KEY) || window.OpsProfile?.get().name || '';
   root.innerHTML = `<div class="wrap cert-page" style="--cc:${c.colour}"><a class="tk-back" href="#certificates">← All certificates</a>
     <header class="cert-head"><p class="kick">Certificate · earned ${longDate(got)}</p><h1>${esc(c.title)}</h1></header>
     <div class="cert-tools">
